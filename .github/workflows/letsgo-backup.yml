@@ -1,6 +1,7 @@
 # Let's Go! nightly database backup (Stu approved, 16 Dec 2026).
 # Every night: copy the Let's Go! database (people's plans, check-ins and accounts), encrypt it,
-# and store it in a private Cloudflare R2 bucket (letsgo-backups). R2 deletes copies after 30 days.
+# and store it in a private Cloudflare R2 bucket (letsgo-backups) in the Cloudflare account that hosts the app.
+# Copies older than 30 days are deleted by the job itself.
 # This repo is public, so these logs are public: nothing here prints data, names, emails or secrets.
 # Secrets (GitHub > Settings > Secrets and variables > Actions):
 #   LETSGO_DB_URL            Supabase session pooler connection string, with the database password
@@ -29,7 +30,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  R2_ENDPOINT: https://e2744d1dfd296ee6dddf492441a9c062.r2.cloudflarestorage.com
+  R2_ENDPOINT: https://33e7b3f6fd0ead5396111f676ab2574a.r2.cloudflarestorage.com
   BUCKET: letsgo-backups
   AWS_DEFAULT_REGION: auto
 
@@ -83,6 +84,12 @@ jobs:
           shred -u db.dump
           aws s3 cp db.dump.gpg "s3://$BUCKET/letsgo-$STAMP.dump.gpg" --endpoint-url "$R2_ENDPOINT" --only-show-errors
           echo "Backup letsgo-$STAMP.dump.gpg stored ($SIZE bytes before encryption)."
+          # Keep 30 days. Only ever removes older letsgo- copies, and never the newest one.
+          CUTOFF=$(date -u -d '30 days ago' +%Y-%m-%d)
+          aws s3 ls "s3://$BUCKET/" --endpoint-url "$R2_ENDPOINT" | awk '{print $4}' | grep '^letsgo-' | sort | head -n -1 | while read -r f; do
+            D=${f#letsgo-}; D=${D:0:10}
+            if [[ "$D" < "$CUTOFF" ]]; then aws s3 rm "s3://$BUCKET/$f" --endpoint-url "$R2_ENDPOINT" --only-show-errors; echo "Removed $f"; fi
+          done
 
   restore:
     if: github.event_name == 'workflow_dispatch' && inputs.job == 'restore'
