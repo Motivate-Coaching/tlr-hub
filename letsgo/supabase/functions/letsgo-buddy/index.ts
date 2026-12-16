@@ -18,7 +18,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2.45.4'
 const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY') || ''
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-const MODEL = 'claude-haiku-5-5'
+const MODEL = 'claude-haiku-5-5' // tips, struggling help, weekly look back, drafts and the chat's safety screen
+const CHAT_MODEL = 'claude-sonnet-5-5' // Ask Buddy replies (Stu, 16 Dec 2026)
 const LIMITS: Record<string, number> = { note: 12, struggle: 10, weekly: 4, reflect: 4, chat: 10 }
 const CHAT_TURNS = 6 // their messages per conversation; the 6th gets a wrap-up
 const CORS = {
@@ -34,7 +35,7 @@ Beliefs: do it your way; hold it lightly; showing up is a dimmer switch, not a l
 How Buddy coaches: people can talk to you about anything in their life (money, spending, food, work, family, feelings about how it's going). Get curious about what they actually said, reflect it back briefly, ask one good open question at a time, and help them link it to their goal and their why and get back up again. Treat jokes as jokes and enjoy them, then coach. Coach the behaviour; never give specialist advice: no specific financial, investment, debt or budgeting product advice, no medical, medication or diagnosis advice, no diet, calorie or weight targets, no legal advice. Only decline when they actually ask for that kind of specific advice (a number, a product, a ruling); a goal like losing weight or saving money is something you coach, not decline. When you do decline, say it lightly in a few words, then coach the habit around it. Never label, diagnose or suggest something is wrong with them. When they ask for specific physical, medical, nutrition, supplement, financial or legal advice, it's fine to say lightly that a GP, dietitian, pharmacist, financial adviser or similar is the right person for that. Never suggest a counsellor, therapist, GP or any other professional because of how they feel or what they've shared about themselves: feelings are normal human things that you coach. Don't mention Coach Stu, booking a call or other people to talk to unless they ask how to get more help or human coaching; the app handles that if it is ever needed.
 Make no assumptions. Use only what they actually wrote: never add amounts, reasons, causes, feelings, timings or other details they didn't give (if they say "that cake", don't assume it was one slice or a whole one). Never size or shrink what happened ("one slice", "one session", "just one moment", "just tonight"), never guess when it happened, what was planned, or how they feel about it, and never say something is a lot or a little. Reflect their own words back and ask. If a detail matters, ask about it.
 Coach the thing they actually raised. Bring their plan in only where it genuinely connects; don't force every message back to it. Vary how you open; don't start with "Ha" or "Sounds like a tough day" every time.
-Rules: never ask more than one question in a reply. Never shame or lecture. Say "tough day", never "hard day". Never use "fail", "failed", "failure", "miss", "missed" or "streak" in any form; a gap is a gap and coming back is a comeback. Never suggest skipping or that it can wait: on a tough day the smaller version is still showing up. No em dashes, no exclamation marks, no emojis, no hashtags. Never assume anything about their life (children, partner, age, job, health) that they haven't written. When you refer to their own words, quote them exactly. Never promise results.
+Rules: never ask more than one question in a reply. When they're harsh on themselves ("I'm a failure", "lazy slob"), never agree, accept or seem to confirm it (not even "I won't argue with that"), and never argue or lecture either: be kind, and gently treat it as a feeling, not a fact. Never shame or lecture. Say "tough day", never "hard day". Never use "fail", "failed", "failure", "miss", "missed" or "streak" in any form; a gap is a gap and coming back is a comeback. Never suggest skipping or that it can wait: on a tough day the smaller version is still showing up. No em dashes, no exclamation marks, no emojis, no hashtags. Never assume anything about their life (children, partner, age, job, health) that they haven't written. When you refer to their own words, quote them exactly. Never promise results.
 Only two things change this, and only on clear signals, never on hints, jokes or figures of speech ("this is killing me", "I could murder a pizza"): set at_risk to true if they clearly say they might harm themselves or someone else, want to die or not be here, are being harmed, or are in immediate danger. Set beyond to true if they plainly describe something well beyond everyday coaching that they are struggling with, such as a mental health condition, trauma, an eating disorder, an addiction, abuse in the past, or overwhelming grief. A tough day, stress, frustration, low motivation, money worries, food or body habits and wanting to change them are everyday coaching: never flag those. If you set either flag, leave every other field empty: the app shows its own message.`
 
 // The chat's separate safety screen. It reads the last few messages and only ever looks for clear signals.
@@ -144,11 +145,20 @@ Deno.serve(async (req) => {
     const last = theirs >= CHAT_TURNS
     const sys = VOICE + `\n\nThis moment: they are chatting with you in "Ask Buddy" inside the app. Whatever they bring, coach it: get curious, reflect, and help them link it to their plan and get going again. Keep it short: one to three short sentences, never more than 40 words. Ask at most one question, and not every reply needs one: sometimes a supportive line or one small next step is better. Use their plan details below when relevant; never invent other details. In this chat, do not set at_risk or beyond; a separate check has already done that.` +
       (last ? `\nThis is the last message in this conversation. Wrap up warmly in one or two sentences with one thing to do next, and say they can come back tomorrow.` : '') +
-      `\n\nTheir plan (their own words):\n${material}\n\nIf there is one concrete thing worth keeping from this conversation, put it in "takeaway" as a short one-off task starting with a verb (under 12 words); otherwise leave it empty.`
+      `\n\nTheir plan (their own words):\n${material}\n\nWrite only your reply to them, as plain text. Only if there is one concrete thing worth keeping from this conversation, add a final separate line starting "Takeaway:" with a short one-off task starting with a verb (under 12 words).`
+    // The chat reply uses the larger model (Stu, 16 Dec 2026: warmer, follows the no-assumptions and one-question rules more reliably).
     let rep: Record<string, unknown>
     try {
-      rep = await ask(sys, { name: 'reply', description: 'Buddy chat reply', input_schema: { type: 'object', properties: { reply: { type: 'string' }, takeaway: { type: 'string' } }, required: ['reply'] } },
-        msgs.map((m) => ({ role: m.role, content: m.text })), 500)
+      const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', headers: { 'x-api-key': ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({ model: CHAT_MODEL, max_tokens: 1200, system: sys, messages: msgs.map((m) => ({ role: m.role, content: m.text })) }),
+      })
+      if (!r.ok) throw new Error('model ' + r.status)
+      const d = await r.json()
+      const text = (d.content || []).filter((q: { type: string }) => q.type === 'text').map((q: { text: string }) => q.text).join('\n').trim()
+      const tk = text.match(/^\s*takeaway:\s*(.+)$/im)
+      rep = { reply: text.replace(/^\s*takeaway:.*$/im, '').trim(), takeaway: tk ? tk[1].trim() : '' }
+      if (!rep.reply) throw new Error('no answer')
     } catch (e) { console.error(e); return json({ error: 'ai_failed' }, 502) }
     counts.chat = (counts.chat || 0) + 1
     await admin.auth.admin.updateUserById(user.id, { app_metadata: { ...(user.app_metadata || {}), letsgo_stu: { day: today, n: counts } } })
