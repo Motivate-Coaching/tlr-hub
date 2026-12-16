@@ -33,7 +33,7 @@ for(const mode of ['full','focus']){app.state.settings.view=mode;const h=app.scr
 app.state.draft.sched={type:'weekly',times:3};context.document.getElementById('reviewdays').value='30';app.finishSetup();
 assert.equal(app.state.screen,'ready');const r=app.screens.ready();assert.match(r,/Your plan is ready/);assert.match(r,/stuart\.jpg/);assert.match(r,/I showed up today/);assert.doesNotMatch(r,/data-log=/);
 // Note 2 and 17: Ask Stu and plain support wording on Today, in both views.
-for(const mode of ['full','focus']){app.state.settings.view=mode;const t=app.screens.tracker();assert.match(t,/askstu-entry/);}
+for(const mode of ['full','focus']){app.state.settings.view=mode;delete app.state.buddyMet;let t=app.screens.tracker();assert.match(t,/buddyhello/);assert.match(t,/I’m Buddy/);assert.doesNotMatch(t,/askstu-entry/);app.state.buddyMet='2026-12-16';t=app.screens.tracker();assert.match(t,/askstu-entry/);assert.match(t,/Ask Buddy/);}
 app.state.settings.view='full';assert.match(app.screens.tracker(),/Finding today tough\?/);assert.doesNotMatch(app.screens.tracker(),/Make it work for today/);
 // Note 25: everyday words on Support.
 const s=app.screens.slipped();for(const w of ['I can’t get started','Life got busy','I’m getting back on track','I’ve lost my motivation'])assert.ok(s.includes(w),w);

@@ -813,7 +813,7 @@
         '<button class="link" data-act="newhabit" style="align-self:flex-start">Start a new plan</button>');
       h += sect('You and your data', '<div class="field"><label class="label" for="sname">Your first name</label><textarea id="sname" rows="1" data-name="1" autocomplete="given-name" placeholder="So we can say hello">' + esc(firstName()) + '</textarea></div>' +
         (user ? '<span>Signed in as <b>' + esc(user.email) + '</b></span>' : '<span>Saved on this device only.</span><button class="btn" data-account="settings">Save my progress</button>') +
-        '<button class="switch" role="switch" aria-checked="' + (s.stuNotes !== false) + '" data-toggle="stunotes"><span><b>Tips from Stu ' + AI_TAG + '</b><span class="hint">Stu (AI) reads your day notes to suggest a tweak now and then, and a weekly look back. Sent to Anthropic to write the reply, never stored or used to train AI.</span></span><span class="track"></span></button>' +
+        '<button class="switch" role="switch" aria-checked="' + (s.stuNotes !== false) + '" data-toggle="stunotes"><span><b>Tips from Buddy ' + AI_TAG + '</b><span class="hint">Buddy, your AI coach, reads your day notes to suggest a tweak now and then, and a weekly look back. Sent to Anthropic to write the reply, never stored or used to train AI.</span></span><span class="track"></span></button>' +
         '<button class="switch" role="switch" aria-checked="' + (s.analytics !== false) + '" data-toggle="analytics"><span><b>Help improve <span class="brand">Let’s Go<span class="bang">!</span></span></b><span class="hint">Shares which buttons you tap, never what you write.</span></span><span class="track"></span></button>' +
         (user ? '<button class="switch" role="switch" aria-checked="' + !!s.marketing + '" data-toggle="marketing"><span><b>Ideas and updates from Stuart</b><span class="hint">Occasional emails. Off unless you choose.</span></span><span class="track"></span></button>' : '') +
         '<p class="hint">Your notes are private to you. During the pilot, Stuart can see your plan and how often you show up, never your notes. Words you type into the AI helper are sent to our AI provider, Anthropic, only to suggest ideas, and we don’t keep them.</p>' +
@@ -1877,7 +1877,7 @@
       h += '<div class="laterrow"><div><b>' + esc(x.kind === 'action' ? x.text : x.title) + '</b><span class="hint">' + (x.kind === 'action' ? 'An action for this focus' + (x.schedule ? ' · ' + esc(describeRule(x.schedule)) : '') : 'Another focus') + '</span></div>' +
         '<div class="row" style="gap:10px;justify-content:flex-start">' + (x.kind === 'action' ? '<button class="chip" data-lateruse="' + i + '">Add to my plan</button>' : '<button class="chip" data-laterfocus="' + i + '">Start this next</button>') + '<button class="link" data-laterdrop="' + i + '" style="font-size:14px">Remove</button></div></div>';
     });
-    return h + '<button class="btn amber" data-go="askstu">Ask Stu (AI) for more ideas</button></details>';
+    return h + '<button class="btn amber" data-go="askstu">Ask Buddy for more ideas</button></details>';
   }
   function archiveCard() {
     var A = S.archive || []; if (!A.length) return '';
@@ -2377,18 +2377,20 @@
   }
 
   // ── Stu (AI) ──────────────────────────────────────────────────────────────
-  // Every AI reply speaks as "Stu", always with an AI tag, using only the person's own plan and words (letsgo-stu Edge Function).
+  // Every AI reply speaks as "Buddy", the app's AI coach and assistant, always with an AI tag (Stu, 16 Dec 2026; was Stu (AI)).
+  // Buddy is never Stuart: the real person is "Coach Stu", reached by booking a call. Server: letsgo-buddy Edge Function.
   // Five quiet moments: a tweak after a note, help on "I'm struggling", a weekly look back on Progress, a first draft at the look back,
-  // and sharpening a vague first step in setup (via the answer check). Plus "Ask Stu (AI)": short chats, 6 messages each, 10 a day.
+  // and sharpening a vague first step in setup (via the answer check). Plus "Ask Buddy": short chats, 6 messages each, 10 a day.
   // Nothing here ever changes the plan without a tap. If the AI is slow, offline or out of allowance, the app works exactly as before.
   ui.stu = { busy: {}, chat: [], chatBusy: false, chatEnded: false, left: null, crisis: false, help: {} };
   BACK.askstu = function () { return ui.stuFrom || 'tracker'; };
-  var AI_TAG = '<span class="aitag" title="An AI version of Stu, not Stu himself">AI</span>';
+  var AI_TAG = '<span class="aitag" title="Buddy is an AI coach, not a person">AI</span>';
+  var BUDDY_IMG = 'buddy.svg';
   // A last guard on Stu's rules: drop any sentence that says it can wait or suggests skipping (a smaller version is still showing up).
   function tidyStu(t) { var parts = String(t || '').split(/(?<=[.?])\s+/), kept = parts.filter(function (x) { return !/\b(can|could|will) wait\b|\bskip(ping)?\b|\bmiss(ed)?\b/i.test(x); }); return (kept.length ? kept : parts).join(' '); }
   function stuSays(text, more, cls) {
     text = tidyStu(text);
-    return '<div class="stuai' + (cls ? ' ' + cls : '') + '"><img src="stuart.jpg" alt="" width="36" height="36"><div class="stuai-body"><div class="stuai-name">Stu ' + AI_TAG + '</div><p>' + esc(text) + '</p>' + (more || '') + '</div></div>';
+    return '<div class="stuai' + (cls ? ' ' + cls : '') + '"><img src="' + BUDDY_IMG + '" alt="" width="36" height="36"><div class="stuai-body"><div class="stuai-name">Buddy ' + AI_TAG + '</div><p>' + esc(text) + '</p>' + (more || '') + '</div></div>';
   }
   function stuCtx(a) {
     var h = S.habit || {}, ex = h.extra || {};
@@ -2405,16 +2407,18 @@
     if (!sb || !sb.functions || navigator.onLine === false) return null;
     try {
       if (!(await ensureGuest())) return null;
-      var call = sb.functions.invoke('letsgo-stu', { body: Object.assign({ kind: kind, context: context }, extraBody || {}) });
+      var call = sb.functions.invoke('letsgo-buddy', { body: Object.assign({ kind: kind, context: context }, extraBody || {}) });
       var r = await Promise.race([call, new Promise(function (ok) { setTimeout(function () { ok({ error: { timeout: true } }); }, 20000); })]);
       if (!r || r.error) { var st = r && r.error && r.error.context && r.error.context.status; return { error: st === 429 ? 'limit' : st === 503 ? 'unavailable' : 'failed' }; }
       return r.data || null;
     } catch (e) { return null; }
   }
-  // Anything sensitive gets fixed words, never AI-written ones (Stu, 10 Nov 2026). Let's Go! is a habit coach, not therapy or a crisis service.
-  var BEYOND = 'Sorry, that’s beyond what I can help with here.';
+  // On the rare clear signals (something well beyond coaching, or a risk of harm) the app shows these fixed, warm words, never AI-written ones.
+  // Gentle, no labels, and a way to talk to the real Coach Stu (Stu, 16 Dec 2026). Let's Go! is a habit coach, not therapy or a crisis service.
+  var BEYOND = 'Thank you for telling me. This feels like it deserves more than I can give you here, and you deserve the right support with it.';
   function safeHTML(crisis) {
-    return '<div class="crisiscard" role="status"><p>' + BEYOND + '</p>' + (crisis ? '<p>If you’re not safe right now, you can find free, confidential help in your country at <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a>.</p>' : '') + '</div>';
+    return '<div class="crisiscard" role="status"><p>' + BEYOND + '</p><p>If you’d like to talk it through with a real person, you can book a call with Coach Stu.</p>' +
+      '<button class="btn outline" data-act="booster">Book a call with Coach Stu</button>' + (crisis ? '<p>If you’re not safe right now, you can find free, confidential help in your country at <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a>.</p>' : '') + '</div>';
   }
   function crisisCard() { return safeHTML(true); }
   function careCard() { return safeHTML(true); }
@@ -2454,8 +2458,8 @@
       var done = counted(a.entries[todayStr()]);
       return '<div class="stuhelp">' + stuSays(got.line, '<div class="stuai-change">Today: “' + esc(got.today) + '”</div>' + (done ? '' : '<div class="stuai-btns"><button class="btn" data-stu="didsmall" data-a="' + a.id + '" data-k="' + k + '">I did this</button></div>')) + '</div>';
     }
-    return '<div class="field stuask"><label class="label" for="stuwhat">Tell Stu what’s going on ' + AI_TAG + '</label><textarea id="stuwhat" rows="2" placeholder="A few words is plenty">' + esc(ui.stu.what || '') + '</textarea>' +
-      '<button class="btn outline" data-stu="help" data-a="' + a.id + '" data-k="' + k + '"' + (ui.stu.busy.help ? ' disabled' : '') + '>' + (ui.stu.busy.help ? 'Stu’s thinking…' : 'Ask Stu') + '</button>' + (ui.stu.helpErr ? '<span class="hint">' + esc(ui.stu.helpErr) + '</span>' : '') + '</div>';
+    return '<div class="field stuask"><label class="label" for="stuwhat">Tell Buddy what’s going on ' + AI_TAG + '</label><textarea id="stuwhat" rows="2" placeholder="A few words is plenty">' + esc(ui.stu.what || '') + '</textarea>' +
+      '<button class="btn outline" data-stu="help" data-a="' + a.id + '" data-k="' + k + '"' + (ui.stu.busy.help ? ' disabled' : '') + '>' + (ui.stu.busy.help ? 'Buddy’s thinking…' : 'Ask Buddy') + '</button>' + (ui.stu.helpErr ? '<span class="hint">' + esc(ui.stu.helpErr) + '</span>' : '') + '</div>';
   }
   async function stuHelp(a, k) {
     var el = document.getElementById('stuwhat'), text = el ? el.value.trim() : ''; ui.stu.what = text;
@@ -2463,7 +2467,7 @@
     ui.stu.busy.help = true; ui.stu.helpErr = ''; render();
     var r = await askStu('struggle', Object.assign(stuCtx(a), { situation: k, text: text }));
     ui.stu.busy.help = false;
-    if (!r || r.error) ui.stu.helpErr = r && r.error === 'limit' ? 'Stu’s had a lot of questions today. Try the smaller version below.' : 'Stu can’t reply just now. The smaller version below still counts.';
+    if (!r || r.error) ui.stu.helpErr = r && r.error === 'limit' ? 'Buddy’s had a lot of questions today. Try the smaller version below.' : 'Buddy can’t reply just now. The smaller version below still counts.';
     else { ui.stu.help[a.id + '|' + k] = r.blocked || r.at_risk ? { blocked: r.at_risk ? 'crisis' : r.blocked } : { line: r.line, today: r.today }; stat('stu', r.blocked ? 'struggle-' + r.blocked : 'struggle'); }
     if (S.screen === 'slipped') render();
   }
@@ -2496,32 +2500,39 @@
   // 4. The look back: a first draft of "What did you notice?" from their own notes, for them to edit.
   function stuReflectBtn() {
     if (!S.habit) return '';
-    return '<button class="chip studraft" data-stu="draft"' + (ui.stu.busy.draft ? ' disabled' : '') + '>' + (ui.stu.busy.draft ? 'Stu’s drafting…' : 'Draft it with Stu') + ' ' + AI_TAG + '</button>' + (ui.stu.draftBlocked ? safeHTML(ui.stu.draftBlocked === 'crisis') : '') + (ui.stu.draftErr ? '<span class="hint">' + esc(ui.stu.draftErr) + '</span>' : '');
+    return '<button class="chip studraft" data-stu="draft"' + (ui.stu.busy.draft ? ' disabled' : '') + '>' + (ui.stu.busy.draft ? 'Buddy’s drafting…' : 'Draft it with Buddy') + ' ' + AI_TAG + '</button>' + (ui.stu.draftBlocked ? safeHTML(ui.stu.draftBlocked === 'crisis') : '') + (ui.stu.draftErr ? '<span class="hint">' + esc(ui.stu.draftErr) + '</span>' : '');
   }
   async function stuDraft() {
     var st = stats(); ui.stu.busy.draft = true; ui.stu.draftErr = ''; render();
     var r = await askStu('reflect', Object.assign(stuCtx(), { counts: { full: st.full, small: st.small, comebacks: comebacks() }, notes: recentNotes(400) }));
     ui.stu.busy.draft = false;
     if (r && (r.blocked || r.at_risk)) { ui.stu.draftErr = ''; ui.stu.draftBlocked = r.at_risk ? 'crisis' : r.blocked; }
-    else if (!r || r.error || !r.draft) ui.stu.draftErr = 'Stu can’t draft this just now. A few words of your own is plenty.';
+    else if (!r || r.error || !r.draft) ui.stu.draftErr = 'Buddy can’t draft this just now. A few words of your own is plenty.';
     else { ui.reflect = ui.reflect || {}; ui.reflect.noticed = r.draft; stat('stu', 'reflect'); toast('Here’s a first draft. Make it yours.'); }
     if (S.screen === 'reflect') render();
   }
 
-  // 5. Ask Stu (AI): short conversations, grounded in their plan, with the safety screen on the server.
+  // 5. Ask Buddy: short conversations, grounded in their plan, with the safety screen on the server.
+  // The first time Today shows after setup, Buddy introduces itself in place of the entry button (Stu, 16 Dec 2026).
+  function buddyIntro() {
+    var verb = S.habit && S.habit.mode === 'less' ? 'cut back on' : 'build';
+    return '<div class="buddyhello">' + stuSays('Hey, I’m Buddy. I’m your AI coach and assistant, here to support you as you ' + verb + ' “' + habitName() + '”. Ask me about your plan, a tough day or getting going again, whenever you like.',
+      '<div class="stuai-btns"><button class="btn amber" data-stu="hello">Say hello</button><button class="link" data-stu="met">Got it</button></div>') + '</div>';
+  }
   function askStuEntry(where) {
-    return '<button class="askstu-entry" data-stu="open" data-from="' + where + '"><img src="stuart.jpg" alt="" width="32" height="32"><span><b>Ask Stu</b> ' + AI_TAG + '<small>Questions about your plan or a tough day</small></span></button>';
+    if (where === 'today' && S.habit && !S.buddyMet) return buddyIntro();
+    return '<button class="askstu-entry" data-stu="open" data-from="' + where + '"><img src="' + BUDDY_IMG + '" alt="" width="32" height="32"><span><b>Ask Buddy</b> ' + AI_TAG + '<small>Your AI coach for your plan or a tough day</small></span></button>';
   }
   screens.askstu = function () {
-    var c = ui.stu.chat, h = '<section class="screen askstu"><div class="askstu-head"><img src="stuart.jpg" alt="" width="48" height="48"><div><h1>Ask Stu ' + AI_TAG + '</h1><p class="hint">An AI version of Stu, here to help with your plan. Short chats, a few a day. For the real Stu, <button class="link inline" data-act="booster">book a call</button>.</p></div></div><div class="chatlog" aria-live="polite">';
-    if (!c.length) h += stuSays('What’s on your mind? Ask me anything about your plan, a tough day or getting going again.');
+    var c = ui.stu.chat, h = '<section class="screen askstu"><div class="askstu-head"><img src="' + BUDDY_IMG + '" alt="" width="48" height="48"><div><h1>Ask Buddy ' + AI_TAG + '</h1><p class="hint">Your AI coach for your plan, tough days and getting going again. Short chats, a few a day. Want a real person? <button class="link inline" data-act="booster">Book a call with Coach Stu</button></p></div></div><div class="chatlog" aria-live="polite">';
+    if (!c.length) h += stuSays('Hi, I’m Buddy. What’s on your mind? Ask me anything about your plan, a tough day or getting going again.');
     c.forEach(function (m) {
       if (m.role === 'user') h += '<div class="chatme"><p>' + esc(m.text) + '</p></div>';
       else if (m.crisis) h += safeHTML(true);
       else if (m.blocked) h += safeHTML(false);
       else h += stuSays(m.text, m.takeaway && !m.saved ? '<div class="stuai-btns"><button class="chip" data-stu="keep" data-i="' + c.indexOf(m) + '">Save to my list: “' + esc(m.takeaway) + '”</button></div>' : (m.saved ? '<span class="hint">Saved to your list.</span>' : ''));
     });
-    if (ui.stu.chatBusy) h += '<div class="stuai typing"><img src="stuart.jpg" alt="" width="36" height="36"><div class="stuai-body"><div class="stuai-name">Stu ' + AI_TAG + '</div><p>…</p></div></div>';
+    if (ui.stu.chatBusy) h += '<div class="stuai typing"><img src="' + BUDDY_IMG + '" alt="" width="36" height="36"><div class="stuai-body"><div class="stuai-name">Buddy ' + AI_TAG + '</div><p>…</p></div></div>';
     h += '</div>';
     if (ui.stu.crisis) return h + '</section>';
     if (ui.stu.chatEnded) return h + '<div class="card soft"><span>That’s this chat done. Come back tomorrow, or start a fresh one later.</span><button class="link" data-stu="newchat">Start a fresh chat</button></div></section>';
@@ -2560,6 +2571,7 @@
     if (k === 'draft') return void stuDraft();
     if (k === 'open') { ui.stuFrom = b.dataset.from === 'support' ? 'slipped' : 'tracker'; if (ui.stu.crisis || ui.stu.chatEnded) { /* keep what's on screen */ } stat('stu', 'chat-open'); return go('askstu'); }
     if (k === 'send') return void stuSend();
+    if (k === 'met' || k === 'hello') { S.buddyMet = nowISO(); save(false); stat('stu', 'buddy-' + k); if (k === 'hello') { ui.stuFrom = 'tracker'; return go('askstu'); } return render(); }
     if (k === 'newchat') { ui.stu.chat = []; ui.stu.chatEnded = false; return render(); }
     if (k === 'keep') { var m = ui.stu.chat[+b.dataset.i]; if (m && m.takeaway && !m.saved) { addTask(m.takeaway); m.saved = true; save(); toast('Added to your list.'); stat('stu', 'chat-keep'); } return render(); }
   });
@@ -2636,7 +2648,7 @@
       if (x.fits === false && x.note) {
         shown++; chkCard(t, '<p>' + esc(x.note) + '</p><div class="chkbtns"><button class="btn outline" data-chk="again" data-f="' + esc(t.id) + '">Have another go</button><button class="linkbtn" data-chk="go">Keep it and carry on</button></div>');
       } else if (x.sharpen && x.sharpen.options && x.sharpen.options.length && S.screen === 'say') {
-        shown++; chkCard(t, '<div class="stuai-name"><img src="stuart.jpg" alt="" width="24" height="24"> Stu ' + AI_TAG + '</div><p>' + esc(x.sharpen.question) + '</p><div class="chips">' + x.sharpen.options.map(function (o) { return '<button class="chip" data-chk="pick" data-v="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') + '</div>' +
+        shown++; chkCard(t, '<div class="stuai-name"><img src="' + BUDDY_IMG + '" alt="" width="24" height="24"> Buddy ' + AI_TAG + '</div><p>' + esc(x.sharpen.question) + '</p><div class="chips">' + x.sharpen.options.map(function (o) { return '<button class="chip" data-chk="pick" data-v="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') + '</div>' +
           '<div class="chkown"><textarea id="chkown" rows="1" placeholder="Or write your own…" aria-label="Write your own first step"></textarea>' + micButton() + '<button class="btn" data-chk="own">Use mine</button></div>' +
           '<div class="chkbtns"><button class="btn amber" data-chk="go">Give me more ideas</button><button class="linkbtn" data-chk="keep">Keep what I wrote</button></div>').classList.add('sharpen');
       } else if (x.corrected && chkNorm(x.corrected) !== chkNorm(t.value)) {
