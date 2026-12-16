@@ -1,0 +1,130 @@
+# Let's Go! nightly database backup (Stu approved, 16 Dec 2026).
+# Every night: copy the Let's Go! database (people's plans, check-ins and accounts), encrypt it,
+# and store it in a private Cloudflare R2 bucket (letsgo-backups). R2 deletes copies after 30 days.
+# This repo is public, so these logs are public: nothing here prints data, names, emails or secrets.
+# Secrets (GitHub > Settings > Secrets and variables > Actions):
+#   LETSGO_DB_URL            Supabase session pooler connection string, with the database password
+#   LETSGO_BACKUP_PASSPHRASE long passphrase that locks each backup (Stu keeps a copy; without it a backup can't be opened)
+#   R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY   R2 token limited to the letsgo-backups bucket
+# Run "Test restore" by hand (Actions > Let's Go! backup > Run workflow > restore) to prove the latest copy opens.
+
+name: "Let's Go! backup"
+
+on:
+  schedule:
+    - cron: '17 1 * * *'   # 01:17 UTC, 03:17 in South Africa
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'backup or restore (test restore of the latest copy into a throwaway database)'
+        default: backup
+        type: choice
+        options: [backup, restore]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: letsgo-backup
+  cancel-in-progress: false
+
+env:
+  R2_ENDPOINT: https://e2744d1dfd296ee6dddf492441a9c062.r2.cloudflarestorage.com
+  BUCKET: letsgo-backups
+  AWS_DEFAULT_REGION: auto
+
+jobs:
+  backup:
+    if: github.event_name == 'schedule' || inputs.job == 'backup'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check secrets are set
+        id: ready
+        env:
+          A: ${{ secrets.LETSGO_DB_URL }}
+          B: ${{ secrets.LETSGO_BACKUP_PASSPHRASE }}
+          C: ${{ secrets.R2_ACCESS_KEY_ID }}
+          D: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -z "$A" ] || [ -z "$B" ] || [ -z "$C" ] || [ -z "$D" ]; then
+            echo "::warning::Backup secrets are not all set yet, so no backup was made."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install PostgreSQL 17 client
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+
+      - name: Dump, encrypt and upload
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          LETSGO_DB_URL: ${{ secrets.LETSGO_DB_URL }}
+          PASS: ${{ secrets.LETSGO_BACKUP_PASSPHRASE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          STAMP=$(date -u +%Y-%m-%dT%H%MZ)
+          # The app's own data (public) and the accounts (auth). Custom format, so single tables can be restored.
+          /usr/lib/postgresql/17/bin/pg_dump "$LETSGO_DB_URL" --format=custom --no-owner --no-privileges \
+            --schema=public --schema=auth --file=db.dump 2> dump.err || { echo "::error::pg_dump failed"; sed -E 's/postgres(ql)?:\/\/[^ ]*/[hidden]/g' dump.err | head -5; exit 1; }
+          SIZE=$(stat -c %s db.dump)
+          [ "$SIZE" -gt 10000 ] || { echo "::error::Backup looks too small ($SIZE bytes)"; exit 1; }
+          printf '%s' "$PASS" | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output db.dump.gpg db.dump
+          shred -u db.dump
+          aws s3 cp db.dump.gpg "s3://$BUCKET/letsgo-$STAMP.dump.gpg" --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          echo "Backup letsgo-$STAMP.dump.gpg stored ($SIZE bytes before encryption)."
+
+  restore:
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'restore'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      pg:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: throwaway
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+
+      - name: Fetch, open and restore the latest backup into a throwaway database
+        env:
+          PASS: ${{ secrets.LETSGO_BACKUP_PASSPHRASE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          PGPASSWORD: throwaway
+        run: |
+          set -euo pipefail
+          umask 077
+          LATEST=$(aws s3 ls "s3://$BUCKET/" --endpoint-url "$R2_ENDPOINT" | awk '{print $4}' | grep '^letsgo-' | sort | tail -1)
+          [ -n "$LATEST" ] || { echo "::error::No backups found"; exit 1; }
+          echo "Testing $LATEST"
+          aws s3 cp "s3://$BUCKET/$LATEST" db.dump.gpg --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          printf '%s' "$PASS" | gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 --decrypt --output db.dump db.dump.gpg
+          PSQL="/usr/lib/postgresql/17/bin/psql -h localhost -U postgres -q -v ON_ERROR_STOP=0"
+          # Supabase roles the dump refers to, so it restores cleanly outside Supabase.
+          for r in anon authenticated service_role supabase_auth_admin; do $PSQL -c "create role $r" >/dev/null 2>&1 || true; done
+          /usr/lib/postgresql/17/bin/pg_restore -h localhost -U postgres -d postgres --no-owner --no-privileges db.dump > restore.log 2>&1 || true
+          # Counts only, never contents.
+          $PSQL -At -c "select 'accounts: ' || count(*) from auth.users" -c "select 'focuses: ' || count(*) from public.lg_focuses" \
+                -c "select 'actions: ' || count(*) from public.lg_actions" -c "select 'check-ins: ' || count(*) from public.lg_checkins"
+          N=$($PSQL -At -c "select count(*) from public.lg_checkins")
+          [ "${N:-0}" -gt 0 ] || { echo "::error::Restore did not bring back the check-ins"; exit 1; }
+          shred -u db.dump db.dump.gpg
+          echo "Test restore passed."
