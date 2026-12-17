@@ -80,7 +80,7 @@ async function inviteOnly() {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ error: 'method' }, 405)
-  let body: { action?: string; email?: string; code?: string; plan?: Plan; door?: boolean }
+  let body: { action?: string; email?: string; code?: string; plan?: Plan; door?: boolean; checkout?: boolean }
   try { body = await req.json() } catch { return json({ error: 'bad_request' }, 400) }
 
   if (body.action === 'vapid') return json({ key: await vapidPublic() })
@@ -98,7 +98,9 @@ Deno.serve(async (req) => {
   const email = String(body.email || '').trim().toLowerCase()
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) return json({ error: 'email' }, 400)
 
-  if ((body.action === 'send' || body.action === 'verify') && (body.door === true || await inviteOnly()) && !(await invited(email))) {
+  // Signing in to pay (checkout: true, from the landing page, 17 Dec 2026) is open to anyone: the app's front door
+  // still keeps them out until they have paid or are on the invite list (lg_my_access).
+  if ((body.action === 'send' || body.action === 'verify') && body.checkout !== true && (body.door === true || await inviteOnly()) && !(await invited(email))) {
     return json({ error: 'invite_only' }, 403)
   }
 
