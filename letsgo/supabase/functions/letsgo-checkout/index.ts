@@ -106,7 +106,24 @@ Deno.serve(async (req) => {
     }
     p.set('subscription_data[trial_end]', String(trialEnd))
 
-    const session = await stripe('checkout/sessions', p, 'POST')
+    // Let's Go! look on the Stripe page (17 Dec 2026), so it doesn't show the TLR checkout style.
+    // If Stripe ever refuses these, pay without them rather than fail.
+    const plain = new URLSearchParams(p)
+    p.set('branding_settings[display_name]', "Let's Go!")
+    p.set('branding_settings[background_color]', '#f6f7f2')
+    p.set('branding_settings[button_color]', '#22684f')
+    p.set('branding_settings[border_style]', 'rounded')
+    p.set('branding_settings[logo][type]', 'url')
+    p.set('branding_settings[logo][url]', 'https://letsgo.motivate-coaching.com/brand/Lets-Go-wordmark-TM-dark.png')
+    p.set('branding_settings[icon][type]', 'url')
+    p.set('branding_settings[icon][url]', 'https://letsgo.motivate-coaching.com/icons/icon-512.png')
+    let session
+    try { session = await stripe('checkout/sessions', p, 'POST') }
+    catch (e) {
+      if (!/branding/i.test(String(e))) throw e
+      console.error('branding refused, paying without it', String(e))
+      session = await stripe('checkout/sessions', plain, 'POST')
+    }
     return json({ url: session.url, member })
   } catch (e) {
     console.error(String(e))
