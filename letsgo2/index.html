@@ -2,6 +2,10 @@
 <html lang="en-GB">
 <head>
 <script>
+/* The Let's Go! landing page lives on The Living Room's address (Stu, 17 Dec 2026): its front page shows /join/. */
+if (location.hostname === 'letsgo.the-living-room.com' && /^\/(index\.html)?$/.test(location.pathname)) location.replace('/join/' + location.search);
+</script>
+<script>
 /* Let's Go! moved to its own address (5 Nov 2026). Old addresses send people there, with the plan saved on this phone, so nothing is lost even if they never signed in.
    The plan travels in the part of the link after #, which browsers never send to any server. Sign-in details are not carried; people sign in again with their email code. */
 (function () {
