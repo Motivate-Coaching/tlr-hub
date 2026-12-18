@@ -1,52 +1,49 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1B1A18">
 <title>The 5 Ways We Get Lost</title>
+<meta name="description" content="A free 4-minute quiz from The Living Room. Find out which of the 5 ways you're getting lost, with a short guide and a video from Stu for your result.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="The Living Room">
+<meta property="og:title" content="Which of the 5 ways are you getting lost?">
+<meta property="og:description" content="Free 4-minute quiz plus your personal guide. Drift, Noise, Carry, Replay or Whisper.">
+<meta property="og:url" content="https://motivate-coaching.github.io/tlr-hub/tlr-5states.html">
+<meta property="og:image" content="https://motivate-coaching.github.io/tlr-hub/social/posts/quiz-share-1200x628.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="628">
+<meta property="og:image:alt" content="Which of the 5 ways are you getting lost? Free 4-minute quiz plus your personal guide.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Jost:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Poppins:wght@300;400;500;600&display=swap">
 <style>
 :root {
-  --bg: #0e0e0e;
-  --surface: #161616;
-  --surface2: #1e1e1e;
-  --border: rgba(255,255,255,0.08);
-  --gold: #c8a96e;
-  --gold-light: #e2c99a;
-  --gold-dim: rgba(200,169,110,0.18);
-  --text: #f0ede8;
-  --text-dim: rgba(240,237,232,0.55);
-  --text-muted: rgba(240,237,232,0.35);
+  --bg: #1B1A18;
+  --surface: #24221F;
+  --surface2: #2E2B27;
+  --border: rgba(244,233,220,0.16);
+  --gold: #C9A66B;
+  --gold-light: #DDBF8A;
+  --gold-dim: rgba(201,166,107,0.20);
+  --text: #F4E9DC;
+  --text-dim: rgba(244,233,220,0.82);
+  --text-muted: rgba(244,233,220,0.62);
   --radius: 4px;
   --drift: #7ba7c4;
-  --noise: #c47b7b;
+  --noise: #d38a8a;
   --carry: #8bc47b;
-  --replay: #c4a87b;
-  --whisper: #a87bc4;
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --bg: #f7f4ef;
-    --surface: #ffffff;
-    --surface2: #f0ede8;
-    --border: rgba(0,0,0,0.08);
-    --text: #1a1815;
-    --text-dim: rgba(26,24,21,0.55);
-    --text-muted: rgba(26,24,21,0.35);
-  }
-}
-:root[data-theme="light"] {
-  --bg: #f7f4ef;
-  --surface: #ffffff;
-  --surface2: #f0ede8;
-  --border: rgba(0,0,0,0.08);
-  --text: #1a1815;
-  --text-dim: rgba(26,24,21,0.55);
-  --text-muted: rgba(26,24,21,0.35);
+  --replay: #d4b47f;
+  --whisper: #b48ad0;
 }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { font-size: 16px; -webkit-font-smoothing: antialiased; }
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: 'Jost', system-ui, sans-serif;
-  font-weight: 300;
+  font-family: 'Poppins', system-ui, sans-serif;
+  font-weight: 400;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -65,7 +62,7 @@ body {
   width: 36px; height: 36px;
   border: 1px solid var(--gold);
   display: flex; align-items: center; justify-content: center;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Playfair Display', Georgia, serif;
   font-size: 14px; color: var(--gold); letter-spacing: 0.05em;
 }
 .logo-text { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-dim); }
@@ -89,9 +86,9 @@ body {
   color: var(--gold); margin-bottom: 20px;
 }
 .intro-title {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Playfair Display', Georgia, serif;
   font-size: clamp(2.2rem, 5vw, 3.2rem);
-  font-weight: 300; line-height: 1.1;
+  font-weight: 400; line-height: 1.1;
   color: var(--text); margin-bottom: 20px;
   text-wrap: balance;
 }
@@ -107,7 +104,7 @@ body {
   background: var(--surface2); border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 14px 16px; font-size: 15px; color: var(--text);
-  font-family: 'Jost', sans-serif; font-weight: 300;
+  font-family: 'Poppins', system-ui, sans-serif; font-weight: 400;
   outline: none; transition: border-color 0.2s;
 }
 .form-field input:focus { border-color: var(--gold); }
@@ -119,7 +116,7 @@ body {
   padding: 16px 32px; font-size: 13px; font-weight: 500;
   letter-spacing: 0.12em; text-transform: uppercase;
   cursor: pointer; transition: background 0.2s, transform 0.15s;
-  font-family: 'Jost', sans-serif;
+  font-family: 'Poppins', system-ui, sans-serif;
   margin-top: 8px;
 }
 .btn-primary:hover { background: var(--gold-light); transform: translateY(-1px); }
@@ -154,9 +151,9 @@ body {
 .question-box { max-width: 600px; width: 100%; }
 .q-number { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); margin-bottom: 16px; }
 .q-text {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Playfair Display', Georgia, serif;
   font-size: clamp(1.5rem, 4vw, 2.1rem);
-  font-weight: 300; line-height: 1.3;
+  font-weight: 400; line-height: 1.3;
   color: var(--text); margin-bottom: 32px;
   text-wrap: balance;
 }
@@ -168,8 +165,8 @@ body {
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 16px 20px;
   cursor: pointer; transition: border-color 0.2s, background 0.2s;
-  text-align: left; font-family: 'Jost', sans-serif;
-  font-size: 15px; font-weight: 300; color: var(--text);
+  text-align: left; font-family: 'Poppins', system-ui, sans-serif;
+  font-size: 15px; font-weight: 400; color: var(--text);
   line-height: 1.5;
 }
 .option-btn:hover { border-color: var(--gold); background: var(--gold-dim); }
@@ -187,7 +184,7 @@ body {
 .scale-btn {
   width: 48px; height: 48px; border-radius: 50%;
   border: 1.5px solid var(--border); background: var(--surface);
-  font-family: 'Jost', sans-serif; font-size: 15px; font-weight: 400;
+  font-family: 'Poppins', system-ui, sans-serif; font-size: 15px; font-weight: 400;
   color: var(--text-dim); cursor: pointer;
   transition: border-color 0.2s, background 0.2s, color 0.2s;
   display: flex; align-items: center; justify-content: center;
@@ -205,7 +202,7 @@ body {
 .yn-btn {
   flex: 1; padding: 18px; border-radius: var(--radius);
   border: 1px solid var(--border); background: var(--surface);
-  font-family: 'Jost', sans-serif; font-size: 15px; font-weight: 400;
+  font-family: 'Poppins', system-ui, sans-serif; font-size: 15px; font-weight: 400;
   color: var(--text); cursor: pointer;
   transition: border-color 0.2s, background 0.2s;
 }
@@ -217,7 +214,7 @@ body {
 .open-textarea {
   background: var(--surface2); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 16px;
-  font-family: 'Jost', sans-serif; font-size: 15px; font-weight: 300;
+  font-family: 'Poppins', system-ui, sans-serif; font-size: 15px; font-weight: 400;
   color: var(--text); line-height: 1.6; resize: vertical; min-height: 120px;
   outline: none; transition: border-color 0.2s;
 }
@@ -233,7 +230,7 @@ body {
   border: none; border-radius: var(--radius);
   padding: 14px 36px; font-size: 13px; font-weight: 500;
   letter-spacing: 0.12em; text-transform: uppercase;
-  cursor: pointer; font-family: 'Jost', sans-serif;
+  cursor: pointer; font-family: 'Poppins', system-ui, sans-serif;
   transition: background 0.2s; margin-left: auto;
 }
 .btn-next:hover { background: var(--gold-light); }
@@ -242,7 +239,7 @@ body {
   background: transparent; border: 1px solid var(--border);
   border-radius: var(--radius); padding: 14px 20px;
   font-size: 13px; font-weight: 400; letter-spacing: 0.1em;
-  color: var(--text-dim); cursor: pointer; font-family: 'Jost', sans-serif;
+  color: var(--text-dim); cursor: pointer; font-family: 'Poppins', system-ui, sans-serif;
   transition: border-color 0.2s;
 }
 .btn-back:hover { border-color: var(--text-muted); }
@@ -252,8 +249,8 @@ body {
 .results-hero { text-align: center; margin-bottom: 48px; }
 .results-eyebrow { font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); margin-bottom: 14px; }
 .results-title {
-  font-family: 'Cormorant Garamond', serif;
-  font-size: clamp(2rem, 5vw, 3rem); font-weight: 300;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(2rem, 5vw, 3rem); font-weight: 400;
   color: var(--text); line-height: 1.1; margin-bottom: 14px;
   text-wrap: balance;
 }
@@ -265,7 +262,7 @@ body {
 #radarSvg { max-width: 380px; width: 100%; height: auto; }
 
 /* State labels on radar */
-.state-label { font-family: 'Jost', sans-serif; font-size: 11px; font-weight: 400; fill: var(--text-dim); }
+.state-label { font-family: 'Poppins', system-ui, sans-serif; font-size: 15px; font-weight: 400; fill: var(--text-dim); }
 .data-dot { fill: var(--gold); stroke: var(--bg); stroke-width: 2; }
 .grid-line { stroke: var(--border); stroke-width: 1; fill: none; }
 .data-polygon { fill: rgba(200,169,110,0.15); stroke: var(--gold); stroke-width: 1.5; }
@@ -280,8 +277,8 @@ body {
 }
 .dominant-label { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; }
 .dominant-name {
-  font-family: 'Cormorant Garamond', serif;
-  font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 300;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 400;
   color: var(--gold); line-height: 1.1; margin-bottom: 20px;
 }
 .dominant-desc { font-size: 15px; line-height: 1.8; color: var(--text-dim); margin-bottom: 32px; }
@@ -311,7 +308,7 @@ body {
 .state-bar-name { font-size: 13px; font-weight: 400; color: var(--text-dim); min-width: 100px; }
 .state-bar-track { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
 .state-bar-fill { height: 100%; border-radius: 3px; transition: width 1s ease; background: var(--gold); }
-.state-bar-pct { font-size: 12px; color: var(--text-muted); min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+.state-bar-pct { font-size: 12px; color: var(--text-muted); min-width: 56px; text-align: right; letter-spacing: 0.04em; }
 
 /* CTA */
 .results-cta {
@@ -319,19 +316,31 @@ body {
   border: 1px solid var(--border); border-radius: var(--radius);
 }
 .results-cta h3 {
-  font-family: 'Cormorant Garamond', serif;
-  font-size: clamp(1.4rem, 3.5vw, 1.9rem); font-weight: 300;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(1.4rem, 3.5vw, 1.9rem); font-weight: 400;
   color: var(--text); margin-bottom: 14px;
 }
 .results-cta p { font-size: 15px; color: var(--text-dim); line-height: 1.7; margin-bottom: 24px; max-width: 440px; margin-left: auto; margin-right: auto; }
 .results-cta .btn-primary { max-width: 320px; }
+
+/* State video */
+.state-video { margin: 18px 0 26px; }
+.state-video-label { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; }
+.state-video video { width: 100%; aspect-ratio: 16 / 9; display: block; background: #000; border-radius: 6px; border: 1px solid var(--border); }
+@media print { .state-video { display: none !important; } }
+
+/* Guide download */
+.guide-box { text-align: center; margin: 32px auto 8px; max-width: 520px; }
+.guide-box p { margin: 0 0 14px; }
+.guide-btn { display: inline-block; text-decoration: none; max-width: 420px; }
+@media print { .guide-box { display: none !important; } }
 
 /* PDF button */
 .pdf-btn {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   background: transparent; border: 1px solid var(--border);
   border-radius: var(--radius); padding: 12px 24px;
-  font-family: 'Jost', sans-serif; font-size: 12px; font-weight: 400;
+  font-family: 'Poppins', system-ui, sans-serif; font-size: 12px; font-weight: 400;
   letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim);
   cursor: pointer; margin: 0 auto 36px; transition: border-color 0.2s, color 0.2s;
 }
@@ -347,6 +356,13 @@ body {
   .insight-item { background: #faf6f0; }
 }
 
+@media (max-width: 600px) {
+  .site-header { padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top)); }
+  .logo-mark { width: 32px; height: 32px; font-size: 12px; }
+  .quiz-label { font-size: 10px; }
+  input, select, textarea { font-size: 16px !important; }
+  button, .btn-primary { min-height: 52px; }
+}
 @media (max-width: 480px) {
   .scale-track { gap: 7px; }
   .scale-btn { width: 40px; height: 40px; font-size: 13px; }
@@ -354,6 +370,8 @@ body {
   .state-bar-name { min-width: 82px; font-size: 12px; }
 }
 </style>
+</head>
+<body>
 
 <!-- HEADER -->
 <header class="site-header">
@@ -371,20 +389,8 @@ body {
       <div class="intro-eyebrow">The 5 States Framework</div>
       <h1 class="intro-title">The 5 Ways We Get Lost</h1>
       <p class="intro-body">Most people experience all five patterns to some degree. This short quiz reveals which ones are having the greatest influence on your life right now — and what they may be trying to show you.</p>
-      <form id="introForm" onsubmit="startQuiz(event)">
-        <div class="form-row">
-          <div class="form-field">
-            <label for="nameInput">Your first name</label>
-            <input type="text" id="nameInput" placeholder="First name" required autocomplete="given-name">
-          </div>
-          <div class="form-field">
-            <label for="emailInput">Email address</label>
-            <input type="email" id="emailInput" placeholder="you@example.com" required autocomplete="email">
-          </div>
-        </div>
-        <button type="submit" class="btn-primary">Begin the Quiz</button>
-      </form>
-      <p class="intro-note">Takes about 4 minutes. 17 questions.</p>
+      <button type="button" class="btn-primary" id="btnStart" onclick="startQuiz(event)">Start the quiz</button>
+      <p class="intro-note">17 questions · about 4 minutes · no sign-up to start</p>
     </div>
   </div>
 </div>
@@ -408,6 +414,32 @@ body {
   </div>
 </div>
 
+<!-- EMAIL SCREEN (after the last question) -->
+<div class="screen" id="screenEmail">
+  <div class="intro-wrap">
+    <div class="intro-box">
+      <div class="intro-eyebrow">All done</div>
+      <h1 class="intro-title">Your results are ready</h1>
+      <p class="intro-body">Where shall we send them? You'll see your full profile straight away, and we'll email you a copy plus your free guide.</p>
+      <form id="emailForm" onsubmit="submitEmail(event)">
+        <div class="form-row">
+          <div class="form-field">
+            <label for="nameInput">Your first name</label>
+            <input type="text" id="nameInput" placeholder="First name" required autocomplete="given-name" maxlength="60">
+          </div>
+          <div class="form-field">
+            <label for="emailInput">Email address</label>
+            <input type="email" id="emailInput" placeholder="you@example.com" required autocomplete="email" maxlength="200">
+          </div>
+        </div>
+        <button type="submit" class="btn-primary">Show my results</button>
+      </form>
+      <p class="intro-note">No spam. Unsubscribe any time.</p>
+      <div class="open-skip" style="text-align:center;margin-top:10px" onclick="goBack()">← Back to the last question</div>
+    </div>
+  </div>
+</div>
+
 <!-- RESULTS SCREEN -->
 <div class="screen" id="screenResults">
   <div class="results-wrap">
@@ -419,17 +451,21 @@ body {
 
     <div class="radar-section">
       <div class="radar-container">
-        <svg id="radarSvg" viewBox="0 0 400 380" xmlns="http://www.w3.org/2000/svg"></svg>
+        <svg id="radarSvg" viewBox="-80 0 560 380" xmlns="http://www.w3.org/2000/svg"></svg>
       </div>
     </div>
 
     <div class="state-bars" id="stateBars"></div>
 
-    <button class="pdf-btn" onclick="window.print()">↓ Save as PDF</button>
+    <button class="pdf-btn" onclick="quizEvent('pdf', resultState);window.print()">↓ Save as PDF</button>
 
     <div class="dominant-section" id="dominantSection">
       <div class="dominant-label">Your strongest pattern right now is</div>
       <div class="dominant-name" id="dominantName"></div>
+      <div class="state-video">
+        <div class="state-video-label">A message from Stu</div>
+        <video id="stateVideo" controls playsinline preload="metadata"></video>
+      </div>
       <div class="dominant-desc" id="dominantDesc"></div>
       <div class="result-block">
         <div class="result-block-title">What this may be costing you</div>
@@ -445,10 +481,15 @@ body {
       </div>
     </div>
 
+    <div class="guide-box">
+      <p>Your two-page guide to <span>your pattern</span>: the signs, what it's costing you, and small steps out of it.</p>
+      <a class="btn-primary guide-btn" id="guideBtn" href="#" download target="_blank" rel="noopener">Download your free guide</a>
+    </div>
+
     <div class="results-cta">
       <h3>Ready to find your way back?</h3>
       <p>The Living Room is a group coaching community where we do this work together — with honesty, warmth, and a structure that actually holds.</p>
-      <button class="btn-primary" onclick="window.open(CONFIG.joinUrl,'_blank')">Learn about The Living Room</button>
+      <button class="btn-primary" onclick="quizEvent('join_click', resultState);window.open(CONFIG.joinUrl,'_blank')">Learn about The Living Room</button>
     </div>
   </div>
 </div>
@@ -456,7 +497,7 @@ body {
 <script>
 const CONFIG = {
   mailchimpUrl: 'https://motivate-coaching.us18.list-manage.com/subscribe/post?u=575cbfd47d142d3fee69ff0b1&id=75e72f8d2a',
-  joinUrl: 'https://www.motivate-coaching.com/thelivingroom',
+  joinUrl: 'https://the-living-room.com/?utm_source=5states-quiz',
 };
 
 // ── QUESTIONS ──────────────────────────────────────────────────────────────
@@ -685,6 +726,31 @@ const STATES = [
   }
 ];
 
+
+// ── ANONYMOUS FUNNEL COUNTS (for Angus; no names or emails) ─────────────────
+const QE = { url: 'https://tsusrzkpzevpiuvsppls.supabase.co/rest/v1/quiz_events', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRzdXNyemtwemV2cGl1dnNwcGxzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU3NDAzMzUsImV4cCI6MjEwMTMxNjMzNX0.UQD9BaOjYWNOEVeV3QCF2sdlNc9SYJ2PrcZgpCtlQ8s' };
+const QSID = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)).slice(0, 36);
+const QSRC = (new URLSearchParams(location.search).get('utm_source') || new URLSearchParams(location.search).get('src') || (document.referrer ? new URL(document.referrer).hostname : 'direct')).slice(0, 40);
+const QDEV = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'mobile' : 'desktop';
+function quizEvent(event, state, q, detail) {
+  try {
+    fetch(QE.url, { method: 'POST', keepalive: true, headers: { apikey: QE.key, Authorization: 'Bearer ' + QE.key, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ session: QSID, event, state: state || null, source: QSRC, q: (q === undefined ? null : q), detail: detail ? String(detail).slice(0, 40) : null }) }).catch(() => {});
+  } catch (e) {}
+}
+quizEvent('view', null, null, QDEV);
+let resultState = null;
+// Where they were when they left (fires once, when the tab is closed or hidden for good)
+let exitSent = false;
+function where() {
+  const a = document.querySelector('.screen.active'); const id = a ? a.id : '';
+  if (id === 'screenQuiz') return ['question', currentQ + 1];
+  if (id === 'screenEmail') return ['email', null];
+  if (id === 'screenResults') return ['results', null];
+  return ['intro', null];
+}
+window.addEventListener('pagehide', () => { if (exitSent) return; exitSent = true; const [sc, q] = where(); quizEvent('exit', resultState, q, sc); });
+
 // ── STATE ──────────────────────────────────────────────────────────────────
 let currentQ = 0;
 let answers = new Array(QUESTIONS.length).fill(null);
@@ -692,23 +758,35 @@ let userName = '';
 let userEmail = '';
 
 // ── INTRO ──────────────────────────────────────────────────────────────────
+let started = false;
 function startQuiz(e) {
-  e.preventDefault();
-  userName = document.getElementById('nameInput').value.trim();
-  userEmail = document.getElementById('emailInput').value.trim();
-  subscribeMailchimp(userName, userEmail);
+  if (e) e.preventDefault();
+  if (!started) { started = true; quizEvent('start', null, 1, QDEV); }
   showScreen('screenQuiz');
   currentQ = 0;
   renderQuestion();
 }
 
-function subscribeMailchimp(name, email) {
+// Email is asked for only after the last question, to send the results.
+function submitEmail(e) {
+  e.preventDefault();
+  userName = document.getElementById('nameInput').value.trim();
+  userEmail = document.getElementById('emailInput').value.trim();
+  quizEvent('email_submit');
+  showResults();
+}
+
+let subscribed = false;
+
+function subscribeMailchimp(name, email, stateName) {
+  if (subscribed || !email) return;
+  subscribed = true;
   try {
     const parts = name.split(' ');
     const fname = parts[0] || '';
     const lname = parts.slice(1).join(' ') || '';
     const url = CONFIG.mailchimpUrl.replace('/post?', '/post-json?') +
-      `&EMAIL=${encodeURIComponent(email)}&FNAME=${encodeURIComponent(fname)}&LNAME=${encodeURIComponent(lname)}&c=?`;
+      `&EMAIL=${encodeURIComponent(email)}&FNAME=${encodeURIComponent(fname)}&LNAME=${encodeURIComponent(lname)}${stateName ? '&QUIZSTATE=' + encodeURIComponent(stateName) : ''}&c=?`;
     const img = new Image();
     img.src = url;
   } catch(e) {}
@@ -718,20 +796,32 @@ function subscribeMailchimp(name, email) {
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
 }
 
 function goBack() {
+  if (document.getElementById('screenEmail').classList.contains('active')) { showScreen('screenQuiz'); renderQuestion(); return; }
+  quizEvent('back', null, currentQ + 1);
   if (currentQ === 0) { showScreen('screenIntro'); return; }
   currentQ--;
   renderQuestion();
 }
 
+function answerLabel(i) {
+  const a = answers[i];
+  if (QUESTIONS[i].type === 'open') return a ? 'written' : 'blank';
+  return a === null ? '' : String(a);
+}
+
 function goNext() {
+  quizEvent('answer', null, currentQ + 1, answerLabel(currentQ));
   if (currentQ < QUESTIONS.length - 1) {
     currentQ++;
     renderQuestion();
   } else {
-    showResults();
+    quizEvent('email_view');
+    showScreen('screenEmail');
+    const n = document.getElementById('nameInput'); if (n && !QDEV.startsWith('mobile')) n.focus();
   }
 }
 
@@ -827,7 +917,7 @@ function renderQuestion() {
     const skip = document.createElement('div');
     skip.className = 'open-skip';
     skip.textContent = 'Skip this question →';
-    skip.onclick = () => { answers[currentQ] = ''; goNext(); };
+    skip.onclick = () => { answers[currentQ] = ''; quizEvent('skip', null, currentQ + 1); goNext(); };
     wrap.appendChild(ta);
     wrap.appendChild(skip);
     area.appendChild(wrap);
@@ -866,6 +956,14 @@ function showResults() {
   const scores = calcScores();
   const dominantIdx = scores.indexOf(Math.max(...scores));
   const state = STATES[dominantIdx];
+  subscribeMailchimp(userName, userEmail, state.name);
+  resultState = state.name;
+  quizEvent('result', state.name);
+  const gslug = state.name.toLowerCase().replace(/\s+/g, '-');
+  const sv = document.getElementById('stateVideo');
+  if (sv) { const vs = gslug.replace(/^the-/, 'the-'); sv.poster = 'guides/videos/' + vs + '.jpg'; sv.src = 'guides/videos/' + vs + '.mp4'; sv.onplay = () => { if (!sv.dataset.logged) { sv.dataset.logged = '1'; quizEvent('video_play', state.name); } }; }
+  const gb = document.getElementById('guideBtn');
+  if (gb) { gb.href = 'guides/' + gslug + '-guide.pdf'; gb.textContent = 'Download your free guide: ' + state.name; gb.onclick = () => quizEvent('guide', state.name); }
 
   // Title
   document.getElementById('resultsName').textContent = `${userName ? userName + "'s " : "Your "}5 States Profile`;
@@ -882,7 +980,7 @@ function showResults() {
     row.innerHTML = `
       <div class="state-bar-name">${s.name}</div>
       <div class="state-bar-track"><div class="state-bar-fill" style="width:${scores[i]}%;background:${s.color}"></div></div>
-      <div class="state-bar-pct">${scores[i]}%</div>
+      <div class="state-bar-pct">${scores[i] >= 67 ? 'Strong' : scores[i] >= 34 ? 'Present' : 'Quiet'}</div>
     `;
     barsEl.appendChild(row);
   });
@@ -919,7 +1017,7 @@ function drawRadar(scores) {
   const ns = 'http://www.w3.org/2000/svg';
   const def = document.createElementNS(ns, 'defs');
   const style = document.createElementNS(ns, 'style');
-  style.textContent = `.state-label{font-family:'Jost',sans-serif;font-size:11px;fill:var(--text-dim,#888)}`;
+  style.textContent = `.state-label{font-family:'Poppins',sans-serif;font-size:15px;fill:var(--text-dim,#888)}`;
   def.appendChild(style);
   svg.appendChild(def);
 
@@ -980,3 +1078,5 @@ function drawRadar(scores) {
   });
 }
 </script>
+</body>
+</html>
