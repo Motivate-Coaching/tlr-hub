@@ -158,6 +158,7 @@
       el.onclick = async function () {
         var x = el.getAttribute('data-x');
         if (x === 'close') { clear(); busy = false; close(); }
+        else if (x === 'install') { clear(); busy = false; close(); if (window.LGInstall) window.LGInstall.show(); }
         else if (x === 'back') { askEmail(it); }
         else if (x === 'retry') { checkout(it.plan, !!it.member); }
         else if (x === 'std-monthly') { clear(); checkout('monthly', false); }
@@ -169,7 +170,7 @@
 
   // After Stripe: a short welcome, then straight into the app, already signed in.
   if (from === 'checkout') {
-    show(LOGO + '<p class="eye">You’re in</p><h2>Thank you, and welcome to Let’s Go!</h2><p>Your free time has started. Stripe will email your receipt, and we’ll remind you before your first payment.</p><button class="b go c" type="button" data-x="close">Let’s go</button>');
+    show(LOGO + '<p class="eye">You’re in</p><h2>Thank you, and welcome to Let’s Go!</h2><p>Your free time has started. Stripe will email your receipt, and we’ll remind you before your first payment.</p><button class="b go c" type="button" data-x="install">Let’s go</button>');
     wire({ plan: 'monthly', member: false });
   }
 
