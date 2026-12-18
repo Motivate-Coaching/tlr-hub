@@ -2901,7 +2901,11 @@
       case 'nudgeno': var pa = S.pushAsk || { n: 0 }; S.pushAsk = { n: (pa.n || 0) + 1, at: todayStr() }; save(false); stat('nudgeask', 'not now'); return render();
       case 'stuok': S.stuSeen = S.stuSeen || {}; S.stuSeen[todayStr()] = true; save(false); return render();
       case 'stucheck': return void sendMilestone(b.dataset.v);
-      case 'tlrmember': S.settings.tlrMember = b.dataset.v === 'yes'; ui.supportOpen = true; save(); stat('support', 'member:' + b.dataset.v); return render();
+      case 'tlrmember': S.settings.tlrMember = b.dataset.v === 'yes'; ui.supportOpen = true; save(); stat('support', 'member:' + b.dataset.v); render();
+        // render() jumps to the top, which hid the options they'd just opened (Stu, 18 Dec 2026): bring them back into view.
+        var sc = view.querySelector('.human-support .supportcard') || view.querySelector('.supportcard');
+        if (sc) { var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; sc.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' }); }
+        return;
       case 'tlrjoin': return openLink(SUPPORT.tlrJoin, 'tlr-join');
       case 'tlrinfo': return openLink(SUPPORT.tlrInfo, 'tlr-info');
       case 'booster': return openLink(S.settings.tlrMember ? SUPPORT.boosterMember : SUPPORT.boosterStandard, S.settings.tlrMember ? 'booster-member' : 'booster');
