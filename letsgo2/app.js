@@ -3129,6 +3129,17 @@
     // Stu's pricing, matching the-living-room.com: £69.99 for the first 50 founding members, £99 for later joiners.
     tlrPrice: '£69.99 a month founding rate, for the first 50 members (then £99)'
   };
+  // Founding places are counted live from Stripe (tlr-founding, Stu 18 Dec 2026). Once all 50 are taken,
+  // Join The Living Room shows £99 and opens the £99 checkout, the same as the-living-room.com.
+  (function tlrFoundingCheck() {
+    try {
+      fetch('https://ycxmhilwaixfwiedkkzj.supabase.co/functions/v1/tlr-founding').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (!d || typeof d.left !== 'number' || d.open || !d.standard || !d.standard.url) return;
+        SUPPORT.tlrJoin = d.standard.url; SUPPORT.tlrPrice = '£99 a month';
+        if (S.screen === 'slipped') render();
+      }).catch(function () {});
+    } catch (e) {}
+  })();
   function supportLive() { return !!(SUPPORT.boosterMember || SUPPORT.boosterStandard || SUPPORT.tlrJoin); }
   function supportCard() {
     if (!supportLive() && !isTester()) return '';
