@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Put Let's Go! on your phone</title>
+<meta name="description" content="Add Let's Go! to your phone or computer in 30 seconds. Coming to the App Store and Google Play.">
+<meta name="theme-color" content="#191e24">
+<meta property="og:title" content="Put Let's Go! on your phone">
+<meta property="og:description" content="30 seconds, no app store needed. Works just like any other app.">
+<meta property="og:image" content="https://letsgo.motivate-coaching.com/join/img/share-logo.jpg">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
+<style>
+  body{margin:0;background:#191e24;font-family:Poppins,system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 16px;box-sizing:border-box}
+  #here{width:100%;max-width:440px}
+  .open{display:block;max-width:440px;width:100%;box-sizing:border-box;text-align:center;margin:14px auto 0;color:#f6f7f2;font-weight:600;font-size:15px;text-decoration:underline}
+</style>
+</head>
+<body>
+<div id="here"></div>
+<a class="open" href="../">Open Let’s Go! in this browser</a>
+<script src="../install.js?v=i1"></script>
+<script>
+  // The app's service worker lets Chrome and Edge offer the one-tap Install button on this page too.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../', updateViaCache: 'none' }).catch(function () {});
+  if (LGInstall.installed()) location.replace('../');
+  else LGInstall.show({ into: document.getElementById('here'), link: location.href });
+</script>
+</body>
+</html>
