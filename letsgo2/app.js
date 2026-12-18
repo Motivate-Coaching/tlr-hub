@@ -1202,6 +1202,7 @@
     var TABS = { tracker: 1, progress: 1, plan: 1, slipped: 1 }, showTabs = !!S.habit && !!TABS[s] && !(s === 'plan' && ui.planEdit);
     tabsEl.hidden = !showTabs; document.documentElement.classList.toggle('has-tabs', showTabs);
     tabsEl.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-current', b.dataset.tab === s ? 'page' : 'false'); });
+    if (s !== 'slipped') ui.supportOpen = false; // Talk to a real person starts closed again after leaving Support
     view.innerHTML = screens[s]();
     view.querySelectorAll('textarea').forEach(function (t) { if (!t.hasAttribute('aria-label') && !view.querySelector('label[for="' + t.id + '"]')) { var th = view.querySelector('h1'); t.setAttribute('aria-label', t.getAttribute('placeholder') || (th ? th.textContent : 'Your answer')); } t.setAttribute('spellcheck', 'true'); t.setAttribute('autocorrect', 'on'); if (!t.hasAttribute('autocapitalize')) t.setAttribute('autocapitalize', 'sentences'); });
     sideFoot();
@@ -1310,7 +1311,7 @@
     return '<details class="ask"><summary>Ideas to get started</summary><div class="helper-links">' + hp.map(function (x) { return '<a class="link" target="_blank" rel="noopener" href="https://www.google.com/search?q=' + encodeURIComponent(x) + '">' + esc(x) + '<span class="sr"> (opens a search in a new tab)</span></a>'; }).join('') + '</div></details>';
   }
   function humanSupport() {
-    return supportLive() ? '<details class="ask human-support"><summary>Talk to a real person</summary>' + supportCard() + '</details>' : '';
+    return supportLive() ? '<details class="ask human-support"' + (ui.supportOpen ? ' open' : '') + '><summary>Talk to a real person</summary>' + supportCard() + '</details>' : '';
   }
   function archiveView(index) {
     var f = S.archive[index]; if (!f) return;
@@ -2798,7 +2799,11 @@
       case 'nudgeno': var pa = S.pushAsk || { n: 0 }; S.pushAsk = { n: (pa.n || 0) + 1, at: todayStr() }; save(false); stat('nudgeask', 'not now'); return render();
       case 'stuok': S.stuSeen = S.stuSeen || {}; S.stuSeen[todayStr()] = true; save(false); return render();
       case 'stucheck': return void sendMilestone(b.dataset.v);
-      case 'tlrmember': S.settings.tlrMember = b.dataset.v === 'yes'; save(); stat('support', 'member:' + b.dataset.v); return render();
+      case 'tlrmember': S.settings.tlrMember = b.dataset.v === 'yes'; ui.supportOpen = true; save(); stat('support', 'member:' + b.dataset.v); render();
+        // render() jumps to the top, which hid the options they'd just opened (Stu, 18 Dec 2026): bring them back into view.
+        var sc = view.querySelector('.human-support .supportcard') || view.querySelector('.supportcard');
+        if (sc) { var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; sc.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' }); }
+        return;
       case 'booster': return openLink(S.settings.tlrMember ? SUPPORT.boosterMember : SUPPORT.boosterStandard, S.settings.tlrMember ? 'booster-member' : 'booster');
       case 'tlrbridge': return tlrBridge();
       case 'tlrtoggle': S.settings.tlrMember = !S.settings.tlrMember; save(); return render();
