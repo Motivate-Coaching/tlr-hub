@@ -2385,7 +2385,7 @@
   ui.stu = { busy: {}, chat: [], chatBusy: false, chatEnded: false, left: null, crisis: false, help: {} };
   BACK.askstu = function () { return ui.stuFrom || 'tracker'; };
   var AI_TAG = '<span class="aitag" title="Buddy is an AI coach, not a person">AI</span>';
-  var BUDDY_IMG = 'buddy.svg';
+  var BUDDY_IMG = 'buddy.svg?v=glow1'; // "Glow": a warm light, like Stu's dimmer switch (Stu chose it, 18 Dec 2026)
   // A last guard on Stu's rules: drop any sentence that says it can wait or suggests skipping (a smaller version is still showing up).
   function tidyStu(t) { var parts = String(t || '').split(/(?<=[.?])\s+/), kept = parts.filter(function (x) { return !/\b(can|could|will) wait\b|\bskip(ping)?\b|\bmiss(ed)?\b/i.test(x); }); return (kept.length ? kept : parts).join(' '); }
   function stuSays(text, more, cls) {
