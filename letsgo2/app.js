@@ -3124,7 +3124,7 @@
     boosterMember: 'https://buy.stripe.com/14A00jfHmeDW7FAeXnebu06',   // £45, The Living Room member price
     boosterStandard: 'https://buy.stripe.com/7sY7sLan22Ve6BwdTjebu07', // £75, standard price
     priceMember: '£45', priceStandard: '£75',
-    tlrJoin: 'https://buy.stripe.com/4gMdR966MgM41hcdTjebu00', // The Living Room payment page
+    tlrJoin: 'https://buy.stripe.com/aFa8wPfHmeDW9NIg1rebu01', // The Living Room founding rate (£69.99), same link and welcome page as the-living-room.com
     tlrInfo: 'https://www.the-living-room.com',  // The Living Room landing page (Stu, 17 Nov 2026)
     // Stu's pricing, matching the-living-room.com: £69.99 for the first 50 founding members, £99 for later joiners.
     tlrPrice: '£69.99 a month founding rate, for the first 50 members (then £99)'
