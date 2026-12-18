@@ -38,6 +38,19 @@ const WANT = { ios: 'Add to Home Screen', 'ios-inapp': 'Open this in Safari', an
   const ok = t.includes('Put Let’s Go! on your phone');
   console.log((ok ? 'PASS ' : 'FAIL ') + 'after checkout shows install'); if (!ok) fails++;
   await p.screenshot({ path: '/tmp/install-aftercheckout.png' });
+  // Signing up any other way (invite link, the app's own email code): the install step shows once, right away.
+  for (const [name, user, want] of [['signed-in user', { email: 'a@b.co', is_anonymous: false }, true], ['guest (AI ideas)', { is_anonymous: true }, false]]) {
+    const c2 = await b.newContext({ userAgent: UAS.ios, viewport: { width: 390, height: 844 } });
+    const q = await c2.newPage();
+    await q.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());
+    await q.addInitScript((u) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('sb-test-auth-token', JSON.stringify({ access_token: 'x', user: u })); } }, user);
+    await q.goto('http://localhost:8771/');
+    const got = await q.waitForSelector('.lgi', { timeout: 5000 }).then(() => true).catch(() => false);
+    let ok = got === want;
+    if (want && ok) { await q.screenshot({ path: '/tmp/install-signup.png' }); await q.click('.lgi [data-i="later"]'); await q.reload(); ok = !(await q.waitForSelector('.lgi', { timeout: 4000 }).then(() => true).catch(() => false)); }
+    console.log((ok ? 'PASS ' : 'FAIL ') + 'after sign-up, ' + name + (want ? ': shows once' : ': not shown')); if (!ok) fails++;
+    await c2.close();
+  }
   await b.close();
   process.exit(fails ? 1 : 0);
 })();
