@@ -30,6 +30,31 @@
   }
   window.LGInstall = { installed: installed, device: device, show: show, canPrompt: function () { return !!deferred; } };
 
+  // Right after anyone signs up or signs in for the first time on this device (landing page, invite link or the
+  // app's own email code), show the install step once, so nobody has to go looking for it (Stu, 18 Dec 2026).
+  // Guest sign-ins (used for AI ideas before an email) don't count. Never on the install page itself.
+  var SHOWN = 'letsgo-install-shown';
+  function seen() { try { return localStorage.getItem(SHOWN) === '1'; } catch (x) { return true; } }
+  function markSeen() { try { localStorage.setItem(SHOWN, '1'); } catch (x) { /* ignore */ } }
+  function signedIn() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!/^sb-.*-auth-token$/.test(k)) continue;
+        var t = JSON.parse(localStorage.getItem(k) || 'null'), u = t && (t.user || (t.currentSession && t.currentSession.user));
+        if (u && u.email && !u.is_anonymous) return true;
+      }
+    } catch (x) { /* ignore */ }
+    return false;
+  }
+  function busyScreen() { return !!document.querySelector('.lgm-wrap, .lgi-wrap'); }
+  if (!/\/install\/?$/.test(location.pathname)) {
+    var timer = setInterval(function () {
+      if (installed() || seen()) { clearInterval(timer); return; }
+      if (signedIn() && !busyScreen()) { clearInterval(timer); show({ once: true }); }
+    }, 1500);
+  }
+
   var css = '.lgi-wrap{position:fixed;inset:0;z-index:10000;background:#191e24;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;overflow:auto;font-family:Poppins,system-ui,sans-serif}' +
     '.lgi-wrap.inline{position:static;background:none;padding:0;display:block}' +
     '.lgi{background:#f6f7f2;color:#191e24;border-radius:24px;max-width:440px;width:100%;padding:24px 22px 18px;box-sizing:border-box;margin:auto}' +
@@ -84,6 +109,7 @@
   var wrap = null, opts = {};
   function show(o) {
     opts = o || {};
+    if (opts.once) markSeen();
     if (installed() && !opts.force) { if (opts.onDone) opts.onDone(); return false; }
     if (!wrap) {
       wrap = document.createElement('div'); wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-label', 'Put Let’s Go! on your phone');
