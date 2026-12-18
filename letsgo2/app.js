@@ -13,6 +13,10 @@
 
   var sb = null;
   try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch (e) { sb = null; }
+  // Invite-only founding pilot (Stu, 16 Nov 2026): only people on the invite list (lg_invites) get past the front door.
+  // The sign-in code server checks the list too, so a forwarded link is no use without the invited person's inbox.
+  var INVITE_ONLY = true, ACCESS_KEY = 'letsgo-v2-access';
+  var access = (function () { try { return JSON.parse(localStorage.getItem(ACCESS_KEY) || 'null'); } catch (e) { return null; } })();
 
   // ── Content ───────────────────────────────────────────────────────────────
   var FEELINGS = ['Proud', 'Strong', 'Calm', 'Alive', 'Like I trust myself', 'Free', 'Clear-headed', 'Like me again', 'Lighter', 'In control', 'Grounded', 'Brave'];
@@ -36,10 +40,10 @@
     if (todayStr() > lastDate()) return h;
     var d = walkDay(); if (d > lastDate()) return h;
     var tom = d > todayStr();
-    if (w[d]) return h + '<p class="walked">' + checkIcon('#3B6D11') + '<span>Walked through' + (tom ? ' for tomorrow' : '') + (w[d].plan ? ': ' + esc(w[d].plan) : '') + '</span></p>';
+    if (w[d]) return h + '<p class="walked">' + checkIcon('#3B6D11') + '<span>Ready' + (tom ? ' for tomorrow' : '') + (w[d].plan ? ': ' + esc(w[d].plan) : '') + '</span></p>';
     if (!tom && anyCountedOn(d)) return h;
     if (!acts().some(function (a) { return M.isDue(S.habit, a, d) || M.isWeekly(a, d); })) return h;
-    return h + '<button class="card askhelp walkcard" data-go="walk"><span class="ahtxt"><b>Walk it through' + (tom ? ' for tomorrow' : '') + '</b><span>About a minute. See yourself doing it.</span></span><span class="chev" aria-hidden="true">›</span></button>';
+    return h + '<button class="card askhelp walkcard" data-go="walk"><span class="ahtxt"><b>Boost your chances' + (tom ? ' for tomorrow' : ' today') + '</b><span>About a minute: picture it, and plan for what might get in the way.</span></span><span class="chev" aria-hidden="true">›</span></button>';
   }
   // The cue for an action ("After I make my morning coffee"). For cutting back, the cue is when the urge usually comes.
   function cueLine(cue, mode) { var c = String(cue || '').trim().replace(/^(after i|usually|when)\b[\s,.:]*/i, function (m) { return /^when/i.test(m) ? 'when ' : ''; }); if (!c) return ''; return mode === 'less' ? 'Usually ' + c : (/^when /i.test(c) ? c.charAt(0).toUpperCase() + c.slice(1) : 'After I ' + c); }
@@ -51,6 +55,8 @@
   var GIVES = ['Autopilot', 'Tired', 'Stressed', 'Bored', 'Comfort', 'A reward', 'A break', 'Not sure'];
   // For cutting back: what you're moving towards (outcomes and feelings together).
   var GAINS = ['Better sleep', 'More energy', 'Better health', 'Lighter', 'Clear-headed', 'In control', 'Proud', 'Calm', 'Money saved', 'Like me again', 'Free', 'More present'];
+  // Tap-to-add reasons on "Why is this habit important to me?" (Stu, 18 Nov 2026). Starting points only; their own words always come first.
+  var REASON_CHIPS = ['I’ll be proud of myself', 'More energy', 'I’ll feel stronger', 'I’ll feel calmer', 'I’ll feel better about myself', 'More time for the people I love', 'I’ll feel more like me'];
   var STARTERS_MORE = ['Go for a 10 minute walk', 'Read before bed', 'Be in bed by 10:30pm', 'Drink more water'];
   var STARTERS_LESS = ['Phone in bed', 'Afternoon snacking', 'Wine on weeknights', 'Mindless scrolling'];
   var IDEAS = [
@@ -154,7 +160,12 @@
   S.viewChosen = true; // V2: no view choice in setup (research: a choice made before seeing either view). It stays in Settings.
   var view = document.getElementById('view');
   var tabsEl = document.getElementById('tabs');
-  tabsEl.addEventListener('click', function (e) { var b = e.target.closest('button[data-tab]'); if (b && b.dataset.tab !== S.screen) go(b.dataset.tab); });
+  tabsEl.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-tab]'); if (!b) return;
+    // Support always opens on its main screen (Stu, 17 Nov 2026).
+    if (b.dataset.tab === 'slipped') { var was = ui.struggle; ui.struggle = null; ui.supportOpen = false; if (S.screen === 'slipped') { if (was) render(); return; } }
+    if (b.dataset.tab !== S.screen) go(b.dataset.tab);
+  });
   var app = document.getElementById('app');
   var backBtn = document.getElementById('back');
   var fwdBtn = document.getElementById('fwd');
@@ -204,7 +215,7 @@
       (ex.length ? '<div class="starters">' + ex.map(function (x) { return '<button class="chip" data-signex="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' : '') +
       '<span class="hint">Something small and real. Your look back checks in on this.</span></div></details>';
   }
-  function words() { var h = S.habit || S.draft; var w = (h.feel || []).slice(), own = h.towards != null ? h.towards : h.ownFeel; if ((own || '').trim()) w.push(own.trim()); return w.length ? w : ['Proud']; }
+  function words() { var h = S.habit || S.draft; var w = (h.feel || []).slice(), own = h.towards != null ? h.towards : h.ownFeel; if ((own || '').trim()) w.push(own.trim()); return w; } // Only what they chose: never a default (note 35, 18 Nov 2026).
   function habitName() { var h = S.habit; if (h) return (h.title || '').trim() || (acts()[0] ? acts()[0].text : 'My focus'); var d = S.draft; return ((d.mode === 'less' ? d.reduce : (d.focusTitle || d.what)) || '').trim() || (d.mode === 'less' ? 'Cutting back' : 'My habit'); }
   function actText(a) { return a ? a.text : (S.draft.what || '').trim(); }
   function buzz() { if (!S.settings.buzz) return; try { if (navigator.vibrate) navigator.vibrate([15, 60, 25]); } catch (e) {} }
@@ -442,13 +453,13 @@
     say: function () {
       var d = S.draft, less = d.mode === 'less', ex = less ? ['scroll on my phone in bed', 'snack in the evenings', 'say yes to everything', 'hit snooze every morning'] : ['get moving most mornings', 'read before bed', 'make proper time for the business', 'drink more water'];
       return '<section class="screen"><div class="sdots" aria-label="Getting started"><i class="on"></i><i></i><i></i></div>' +
-        '<h1>' + (less ? 'What habit would you like to break?' : 'What habit would you like to build?') + '</h1>' +
-        '<p class="lede">What would you like to change? Rough is fine.</p>' +
+        '<h1>' + (less ? 'What would you like to change?' : 'What would you like to achieve?') + '</h1>' +
+        stuCard('Hi, I’m Stu. Tell me in your own words, rough is fine. Then we’ll turn it into one small habit you can do on a normal day.') +
         '<div class="field"><textarea id="sayans" rows="3" style="min-height:120px" placeholder="' + (less ? 'I’d like to stop...' : 'I’d like to...') + '">' + esc(d.say || '') + '</textarea>' + micButton() + '</div>' +
         '<div class="starters">' + ex.map(function (s) { return '<button class="chip" data-sayex="' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + '</div>' +
         '<button class="chip" data-find="start" data-mode="' + (d.mode || 'more') + '" style="align-self:flex-start">I’m not sure yet. Help me choose.</button>' +
         '<p class="hint">AI-assisted. Your words are sent to Anthropic to help shape your plan.</p>' +
-        '<div class="spacer"></div><button class="btn" data-act="shape"' + ((d.say || '').trim() ? '' : ' disabled') + '>Find my first step</button>' + (d.quickSetup ? '<button class="link center" data-act="ownstart">' + (less ? 'I know what I’ll do instead' : 'Use this as my action') + '</button>' : '') + '</section>';
+        '<div class="spacer"></div><button class="btn" data-act="shape"' + ((d.say || '').trim() ? '' : ' disabled') + '>Next: turn it into a first step</button>' + (d.quickSetup ? '<button class="link center" data-act="ownstart">' + (less ? 'Skip ahead: I already know what I’ll do instead' : 'Skip ahead: these words are my habit') + '</button>' : '') + '</section>';
     },
     hearing: function () {
       var d = S.draft, c = d.coach || {};
@@ -471,16 +482,19 @@
         '<span class="hint">Optional. Just for you.</span></div>' +
         '<details class="ask"' + ((d.deeper || '').trim() ? ' open' : '') + '><summary>Go a layer deeper</summary><div class="field"><label class="label" for="deeper">And what would that give you?</label><textarea id="deeper" rows="1" data-bind="deeper" placeholder="e.g. Feeling like myself again">' + esc(d.deeper || '') + '</textarea></div></details>' +
         signAsk(d) +
-        '<div class="spacer"></div><button class="btn" data-act="whydone"' + ((d.ownFeel || '').trim() ? '' : ' disabled') + '>Find my first step</button></section>';
+        '<div class="spacer"></div><button class="btn" data-act="whydone"' + ((d.ownFeel || '').trim() ? '' : ' disabled') + '>Next: find a first step</button></section>';
       var wl = whyLine(d);
       return top.replace('<i></i></div>', '<i class="on"></i></div>') + '<div class="eyebrow">Your focus</div><h1>' + esc(f.title) + '</h1>' +
+        (acts.length ? stuCard('It’s great that you want this. Let’s get clear on what it could look like as an everyday action.') : '') +
         (wl ? '<div class="card soft small"><span class="eyebrow">Why it matters to you</span><span>“' + esc(wl) + '”</span><button class="link" data-act="whyedit" style="align-self:flex-start;font-size:14px;min-height:36px">Change</button></div>' : '') +
         '' +
         ((d.coachQs || []).length ? '<div class="qcard"><span class="eyebrow">One quick question</span><b style="font-weight:600;font-size:18px">' + esc(d.coachQs[0].q) + '</b><div class="chips">' + d.coachQs[0].options.map(function (o) { return '<button class="chip" data-coachans="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') + '</div><span class="hint">So the plan fits what you meant.</span></div>' : '') +
-        (acts.length ? '<h2>Pick a first small step</h2><p class="hint" style="margin-top:-6px">Pick one to start. Keep the others for later.</p>' + acts.map(function (x, i) { return '<button class="pickcard" data-act1="' + i + '" aria-pressed="' + (d.pick === i) + '"><b>' + esc(x.text) + '</b><span class="psched">' + esc(describeRule(x.schedule)) + (x.schedule_from_user ? '' : ' (suggested)') + '</span>' + '' + '</button>'; }).join('') +
-          '<button class="link" data-act1="own">I’ll write my own</button>' : '<button class="btn outline" data-act="coachacts">Suggest a first step</button><button class="btn" data-act1="own">I’ll write my own</button>') +
-        (d.later && d.later.length ? '<p class="hint">Waiting in Later: ' + d.later.map(esc).join(', ') + '</p>' : '') +
-        '<div class="spacer"></div><button class="btn" data-act="hearingnext"' + (d.pick != null ? '' : ' disabled') + '>Next</button></section>';
+        // Up to two actions (notes 28 to 30, 18 Nov 2026): planning for many goals at once tends to backfire, two that work together is fine.
+        (acts.length ? '<h2>Pick your first action</h2><p class="hint" style="margin-top:-6px">Pick one, or two that work together. The rest wait in My plan.</p>' + acts.map(function (x, i) { var on = d.pick === i || d.pick2 === i; return '<button class="pickcard" data-act1="' + i + '" aria-pressed="' + on + '"><b>' + esc(x.text) + '</b><span class="psched">' + esc(describeRule(x.schedule)) + (x.schedule_from_user ? '' : ' (suggested)') + '</span></button>'; }).join('') +
+          '<div class="pickcard own"><textarea id="ownact" rows="1" placeholder="I’ll write my own…" aria-label="Write your own action">' + esc(d.ownAct || '') + '</textarea>' + micButton() + '</div>' +
+          (d.pick2 != null ? stuCard('Good pair. These two work together, so keep them both small to start.') : '')
+          : '<button class="btn outline" data-act="coachacts">Suggest a first step</button><button class="btn" data-act1="own">I’ll write my own</button>') +
+        '<div class="spacer"></div><button class="btn" data-act="hearingnext"' + (d.pick != null || (d.ownAct || '').trim() ? '' : ' disabled') + '>Next</button></section>';
     },
     what: function () {
       var d = S.draft, more = d.mode === 'more';
@@ -506,13 +520,16 @@
     },
     often: function () {
       var d = S.draft, intent = d.say || d.focusTitle || d.reduce || d.found || '';
-      return '<section class="screen plan-review"><div class="eyebrow">Your first step</div><h1>Make it doable.</h1>' +
+      return '<section class="screen plan-review"><div class="eyebrow">Your action</div><h1>Make it doable.</h1>' +
         (intent ? '<div class="intent-summary"><span class="eyebrow">Your words</span><p>“' + esc(intent) + '”</p></div>' : '') +
         '<div class="field"><label class="label" for="what">' + (d.mode === 'less' ? 'What I’ll do differently' : 'My action') + '</label><textarea id="what" rows="1" data-bind="what" placeholder="' + (d.mode === 'less' ? 'e.g. Charge my phone outside the bedroom' : 'e.g. Walk for ten minutes') + '">' + esc(d.what || '') + '</textarea><span class="hint">Something you can actually do. Edit it until it fits.</span></div>' +
+        (d.second && d.second.text ? '<div class="card soft small"><span class="eyebrow">My second action</span><b style="font-weight:600">' + esc(d.second.text) + '</b><span class="hint">' + (d.second.schedule ? esc(describeRule(d.second.schedule)) + '. ' : 'Same days as your first action. ') + 'You can change it in My plan.</span></div>' : '') +
         '<span class="label">How often?</span>' + schedPicker(d.sched, 'draft') +
-        '<details class="ask"><summary>Make it easier to remember and start</summary><div class="review-grid"><div class="field"><label class="label" for="anchor">After I <span class="optional-label">optional</span></label><textarea id="anchor" rows="1" data-bind="anchor" placeholder="e.g. have lunch">' + esc(d.anchor || '') + '</textarea></div><div class="field"><label class="label" for="dimmer">Smaller version <span class="optional-label">optional</span></label><textarea id="dimmer" rows="1" data-bind="dimmer" placeholder="e.g. walk for two minutes">' + esc(d.dimmer || '') + '</textarea></div></div>' +
+        toughDayBlock(d, 'dimmer') +
+        '<details class="ask"' + ((d.anchor || '').trim() ? ' open' : '') + '><summary>Make it easier to remember</summary><div class="field"><label class="label" for="anchor">After I <span class="optional-label">optional</span></label><textarea id="anchor" rows="1" data-bind="anchor" placeholder="e.g. have lunch">' + esc(d.anchor || '') + '</textarea></div>' +
+        stuCard('This is called habit stacking. When you link your action to something you already do every day, that moment becomes your reminder, so you’re far more likely to remember it and to do it.') +
         (d.mineQ ? '<div class="field"><label class="label" for="mine">' + esc(d.mineQ) + '</label><textarea id="mine" rows="2" data-bind="mine">' + esc(d.mine || '') + '</textarea></div>' : '') + '</details>' +
-        '<details class="ask review-more"><summary>Review in ' + (d.length || 30) + ' days</summary><div class="field"><label class="label" for="reviewdays">Days until your review</label><input class="input" id="reviewdays" type="number" min="7" max="730" value="' + (d.length || 30) + '"><span class="hint">A point to look back. Change it any time.</span></div></details><div class="spacer"></div>' + stepButton('often') + '</section>';
+        '<details class="ask review-more"><summary>Look back on my plan in ' + (d.length || 30) + ' days</summary><div class="field"><label class="label" for="reviewdays">How many days until you look back?</label><input class="input" id="reviewdays" type="number" min="7" max="730" value="' + (d.length || 30) + '"><span class="hint">On that day you’ll look at how it’s gone and choose what’s next: keep going, change it or try something new. It isn’t a deadline, and you can change it any time.</span></div></details><div class="spacer"></div>' + stepButton('often') + '</section>';
     },
     when: function () {
       var d = S.draft, more = d.mode === 'more', opts = more ? ANCHORS_MORE : ANCHORS_LESS;
@@ -551,8 +568,8 @@
     dimmer: function () {
       var d = S.draft, less = d.mode === 'less', what = (d.what || '').trim(), lt = d.lighter && d.lighter.for === what ? d.lighter.opts : null;
       if (what && !lt && !ui.lighterBusy && ui.lighterTried !== what) setTimeout(fetchLighter, 0);
-      return '<section class="screen">' + progress('dimmer') + '<h1>On a tough day, what’s the lighter version?</h1>' +
-        '<p class="lede">Some days a 10, some days a 1. Both count.</p>' +
+      return '<section class="screen">' + progress('dimmer') + '<h1>Let’s plan for the tough days</h1>' +
+        '<p class="lede">On a tough day, how can you still show up? What’s a lighter version that keeps you on track?</p>' + dimmerWhy() +
         (what ? '<div class="card soft small"><span class="eyebrow">' + (less ? 'Instead, you’ll' : 'Your action') + '</span><b style="font-weight:600">' + esc(what) + '</b>' + (anchorLine(d) ? '<span style="color:var(--text-mid)">' + esc(anchorLine(d)) + '</span>' : '') + '</div>' : '') +
         '<div class="field"><label class="label" for="dim">On a tough day, I’ll...</label>' +
         '<textarea id="dim" rows="1" data-bind="dimmer" placeholder="Something much smaller that still counts">' + esc(d.dimmer) + '</textarea></div>' +
@@ -571,7 +588,7 @@
         'Notice how good it feels to have done it.'
       ];
       var field = '<div class="field"><label class="label" for="walkplan">' + (tom ? 'Tomorrow' : 'Today') + ' I will…</label><textarea id="walkplan" rows="1" placeholder="One specific thing. Small is fine.">' + esc(plan) + '</textarea>' + micButton() + '</div>';
-      return '<section class="screen walk"><div><div class="eyebrow">Walk it through · about a minute</div><h1>See yourself doing it ' + day + '.</h1></div>' +
+      return '<section class="screen walk"><div><div class="eyebrow">Boost your chances · about a minute</div><h1>See yourself doing it ' + day + '.</h1></div>' +
         (mine ? '<div class="mineline">Start with your words: “' + esc(mine) + '”</div>' : '') +
         '<ol class="walksteps">' + steps2.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
         '<div class="walktimer" id="walktimer"><button class="btn outline" data-act="walktimer">Start a 1 minute timer</button><span class="hint">Close your eyes if you like. It’s fine not to.</span></div>' +
@@ -602,6 +619,11 @@
     },
     ready: function () {
       if (ui.planEdit) return focusEditor();
+      // The finish moment (Stu, 17 Nov 2026): a clear "your plan is ready" with Stu before Today, so nothing on Today is mistaken for finishing setup.
+      if (S.finishSetupStart) return '<section class="screen ready-screen"><div><div class="eyebrow">Your plan is ready</div><h1>Well done' + (firstName() ? ', ' + esc(firstName()) : '') + '. You’ve built a solid plan<span class="bang">.</span></h1></div>' +
+        stuCard('That’s the hard part done. You’ve made a plan that fits your life. Some days will be a 10, some a 1. Both count. I’ll be with you along the way.') + planCard('ready') +
+        '<div class="card soft"><b style="font-weight:600">What happens next</b><span>Today is your home. Each day, tap <b>I showed up today</b> once you’ve done it.</span><button class="link calline" data-cal="ready">' + iconCal() + 'Add it to my calendar</button></div>' +
+        '<div class="spacer"></div><button class="btn" data-act="readydone">Go to Today</button></section>';
       var a = mainAct(), d = todayStr(), done = anyCountedOn(d), due = a && (M.isDue(S.habit, a, d) || M.isWeekly(a, d)), nx = nextPlanned();
       var h = '<section class="screen"><div><div class="eyebrow">Your plan is ready</div><h1>Here’s your plan.</h1></div>' +
         stuCard((firstName() ? esc(firstName()) + ', you’ve' : 'You’ve') + ' made a plan that fits your life. Some days will be a 10, some a 1. Both count. I’ll be with you along the way.') + planCard('ready');
@@ -627,12 +649,12 @@
       if (!S.habit) return screens.landing();
       if (ui.planEdit) return focusEditor();
       var h = S.habit, n = (h.later || []).filter(function (x) { return !x.used; }).length;
-      return '<section class="screen next-plan"><div><span class="eyebrow">Keep it working for you</span><h1>My plan.</h1></div><div class="plan-columns"><div class="plan-main"><section class="sec"><div class="row"><h2>My actions</h2><button class="link" data-editact="new">+ Add</button></div>' + liveActs().map(function (a) { return '<div class="plan-action"><div class="row"><h3>' + esc(a.text) + '</h3><button class="link" data-editact="' + a.id + '">Edit</button></div><span class="schedule-tag">' + esc(describeRule(ruleNow(a))) + '</span>' + (a.cue ? '<p>' + esc(anchorLine(a)) + '</p>' : '') + (a.small ? '<span class="small-label">Smaller: ' + esc(a.small) + '</span>' : '') + '</div>'; }).join('') + '</section>' + (n ? '<details class="ask"><summary>Later · ' + n + '</summary>' + laterCard() + '</details>' : '') + '<details class="ask"><summary>My list</summary>' + listSection() + '</details>' + (S.archive.length ? '<details class="ask"><summary>Past plans · ' + S.archive.length + '</summary>' + archiveCard() + '</details>' : '') + '</div><div class="plan-side"><section class="purpose-card"><div class="row"><span class="eyebrow">My direction</span><button class="link" data-act="editfocus">Edit</button></div><h2>' + esc(habitName()) + '</h2><div class="core-links"><button class="link" data-act="corewhy">My reason</button><button class="link" data-act="corereturn">My way back</button></div>' + (whyLine() ? '<p>“' + esc(whyLine()) + '”</p>' : '') + (h.sign ? '<div class="direction-sign"><span class="eyebrow">A sign it’s working</span><p>' + esc(h.sign) + '</p></div>' : '') + (mineLine() ? '<div class="direction-sign"><span class="eyebrow">My words</span><p>“' + esc(mineLine()) + '”</p></div>' : '') + ((h.towards || '').trim() ? '<details class="ask"><summary>What I pictured</summary><p>' + esc(h.towards) + '</p></details>' : '') + '</section><section class="sec plan-controls"><button class="setup-option" data-length="plan"><span>Review after ' + h.length + ' days</span><span>Change</span></button><button class="setup-option" data-act="startdate"><span>Started ' + esc(prettyDate(h.start)) + '</span><span>Edit</span></button><button class="setup-option" data-act="gosettings"><span>Reminders</span><span>Edit</span></button><button class="setup-option" data-go="calendar"><span>Add to calendar</span><span>+</span></button></section>' + helperResources() + finishCard(false) + '</div></div></section>';
+      return '<section class="screen next-plan"><div><span class="eyebrow">Keep it working for you</span><h1>My plan.</h1></div><div class="plan-columns"><div class="plan-main"><section class="sec"><div class="row"><h2>My actions</h2><button class="link" data-editact="new">+ Add</button></div>' + liveActs().map(function (a) { return '<div class="plan-action"><div class="row"><h3>' + esc(a.text) + '</h3><button class="link" data-editact="' + a.id + '">Edit</button></div><span class="schedule-tag">' + esc(describeRule(ruleNow(a))) + '</span>' + (a.cue ? '<p>' + esc(anchorLine(a)) + '</p>' : '') + '<details class="ask toughrow"><summary>What to do on a tough day</summary>' + (a.small ? '<p>' + esc(a.small) + '</p>' : '<p class="hint">Nothing yet.</p>') + '<button class="link" data-editact="' + a.id + '" style="align-self:flex-start">' + (a.small ? 'Change or add ideas' : 'Add one') + '</button></details></div>'; }).join('') + '</section>' + laterCard() + '<details class="ask"><summary>My to-do list</summary>' + listSection() + '</details>' + (S.archive.length ? '<details class="ask"><summary>Past plans · ' + S.archive.length + '</summary>' + archiveCard() + '</details>' : '') + '</div><div class="plan-side"><section class="purpose-card"><div class="row"><span class="eyebrow">My direction</span><button class="link" data-act="editfocus">Edit</button></div><h2>' + esc(habitName()) + '</h2><div class="core-links"><button class="link" data-act="corewhy">My reason</button><button class="link" data-act="corereturn">My way back</button></div>' + (whyLine() ? '<p>“' + esc(whyLine()) + '”</p>' : '') + (h.sign ? '<div class="direction-sign"><span class="eyebrow">A sign it’s working</span><p>' + esc(h.sign) + '</p></div>' : '') + (mineLine() ? '<div class="direction-sign"><span class="eyebrow">My words</span><p>“' + esc(mineLine()) + '”</p></div>' : '') + ((h.towards || '').trim() ? '<details class="ask"><summary>What I pictured</summary><p>' + esc(h.towards) + '</p></details>' : '') + '</section><section class="sec plan-controls"><button class="setup-option" data-length="plan"><span>Look back on my plan in ' + h.length + ' days</span><span>Change</span></button><button class="setup-option" data-act="startdate"><span>Started ' + esc(prettyDate(h.start)) + '</span><span>Edit</span></button><button class="setup-option" data-act="gosettings"><span>Reminders<small style="display:block;font-size:12px;color:var(--text-mid);font-weight:400">' + esc(reminderLine()) + '</small></span><span>Edit</span></button><button class="setup-option" data-go="calendar"><span>Add to calendar</span><span>+</span></button></section>' + helperResources() + finishCard(false) + '</div></div></section>';
     },
     actedit: function () { if (!S.habit || !ui.edit) return screens.plan(); return actEditor(); },
     length: function () {
       var cur = S.habit ? S.habit.length : S.draft.length, std = [10, 30, 60, 90, 365];
-      var h = '<section class="screen"><h1>How long before you review it?</h1><p class="lede">Pick a point to look back and decide what’s next. It isn’t a deadline, and you can change it any time.</p><div style="display:flex;flex-direction:column;gap:10px">';
+      var h = '<section class="screen"><h1>When would you like to look back on your plan?</h1><p class="lede">Pick a point to look back and decide what’s next. It isn’t a deadline, and you can change it any time.</p><div style="display:flex;flex-direction:column;gap:10px">';
       [[10, 'A test drive'], [30, 'A month, then a look back'], [60, 'Two months'], [90, 'Three months'], [365, 'A year']].forEach(function (o) {
         h += '<button class="choice" style="min-height:66px" data-len="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '"><b>' + (o[0] === 365 ? '1 year' : o[0] + ' days') + '</b><small>' + o[1] + '</small></button>';
       });
@@ -643,7 +665,7 @@
       if (!S.habit) return screens.landing();
       if (S.settings.view === 'focus') return focusTracker();
       var t = todayNum(), st = stats(), nx = nextPlanned();
-      var h = '<section class="screen home next-home"><div class="today-heading"><div><span class="eyebrow">' + esc(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })) + '</span><h1>' + (firstName() ? 'Today, ' + esc(firstName()) + '.' : 'Today.') + '</h1></div><button class="view-control" data-act="tryfocus" aria-label="Switch to Focused view">Focused view <span aria-hidden="true"><svg class="next-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></span></button></div><div class="colL"><section class="sec today next-action"><div class="row"><span class="eyebrow">' + (S.habit.mode === 'less' ? 'Your new pattern' : 'Your next move') + '</span><button class="link" data-go="plan">Edit plan</button></div>' + intentionLine() + todaySection(false) + (mineLine() ? '<p class="personal-line">“' + esc(mineLine()) + '”</p>' : '') + '</section>' + stuTipHTML() + coreSetupCard() + listToday(false) + '<button class="support-inline" data-go="slipped"><span class="support-icon" aria-hidden="true"><svg class="next-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></span><span><b>Make it work for today</b><small>Adjust, simplify or start again.</small></span><span aria-hidden="true">→</span></button>' + '<details class="ask catchup-options"><summary>Past days</summary>' + catchUpCard() + '<button class="link" data-go="progress">Open my calendar</button></details></div><div class="colR"><section class="sec week-card">' + secHead('week', 'Your week', '<button class="link" data-go="progress">View all</button>') + weekHTML() + '<div class="week-stat"><b>' + st.done + '</b><span>show-up' + (st.done === 1 ? '' : 's') + ' so far</span></div><div class="legend2"><span><i style="background:var(--green)"></i>Full</span><span><i style="background:var(--amber)"></i>Smaller</span><span><i class="rest"></i>Rest</span></div></section>' + (whyLine() ? '<section class="purpose-card"><span class="eyebrow">Your reason</span><p>“' + esc(whyLine()) + '”</p><button class="link" data-go="plan">My direction <span aria-hidden="true"><svg class="next-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></span></button></section>' : '') + '<div class="review-meta"><span>Day ' + Math.max(0, Math.min(t, S.habit.length)) + '</span><button class="link" data-go="length">Review in ' + Math.max(0, S.habit.length - t + 1) + ' days</button></div>' + milestoneCard(t) + askStuEntry('today') + feedbackCard(t) + backupStatus() + finishCard(false) + '</div></section>';
+      var h = '<section class="screen home next-home"><div class="today-heading"><div><span class="eyebrow">' + esc(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })) + '</span><h1>' + (firstName() ? 'Today, ' + esc(firstName()) + '.' : 'Today.') + '</h1></div><button class="view-control" data-act="tryfocus" aria-label="Switch to Focused view">Focused view <span aria-hidden="true"><svg class="next-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></span></button></div><div class="colL"><section class="sec today next-action"><div class="row"><span class="eyebrow">' + (S.habit.mode === 'less' ? 'My new pattern' : 'My next move') + '</span><button class="link" data-go="plan">My plan</button></div>' + intentionLine() + todaySection(false) + (mineLine() ? '<p class="personal-line">“' + esc(mineLine()) + '”</p>' : '') + '<button class="link calline" data-cal="tracker">' + iconCal() + 'Add this to my calendar</button></section>' + stuTipHTML() + coreSetupCard() + askStuEntry('today') + listToday(false) + '<button class="support-inline" data-go="slipped"><span class="support-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg></span><span><b>Finding today tough?</b><small>Get support: make it smaller, change the plan or start again.</small></span><span aria-hidden="true">→</span></button>' + '<details class="ask catchup-options"><summary>Past days</summary>' + catchUpCard() + '<button class="link" data-go="progress">Open my calendar</button></details></div><div class="colR"><section class="sec week-card">' + secHead('week', 'Your week', '<button class="link" data-go="progress">View all</button>') + weekHTML() + '<div class="week-stat"><b>' + st.done + '</b><span>show-up' + (st.done === 1 ? '' : 's') + ' so far</span></div><div class="legend2"><span><i style="background:var(--green)"></i>Full</span><span><i style="background:var(--amber)"></i>Lighter</span><span><i class="rest"></i>Rest</span></div></section>' + whyCard() + '<div class="review-meta"><span>Day ' + Math.max(0, Math.min(t, S.habit.length)) + '</span><button class="link" data-go="length">Look back in ' + Math.max(0, S.habit.length - t + 1) + ' days</button></div>' + milestoneCard(t) + feedbackCard(t) + backupStatus() + finishCard(false) + '</div></section>';
       return h;
     },
     progress: function () {
@@ -748,12 +770,12 @@
         '<p>His work rests on two ideas: <b>Do It Your Way</b>, because change sticks when it fits who you are, and <b>Hold It Lightly</b>, because a bad day is part of the process, not the end of it. Both run through this tool, and through his forthcoming book, <i>Do It Your Way</i>. He is also the author of <i>10 Ways to Be Happy Today</i>.</p>' +
         '<p>He never stops learning. He is working towards Master Certified Coach, the International Coaching Federation’s highest credential, and has trained further in neuroscience and positive psychology. You may have heard him on Coaches Rising, The Coaching Hour or Coach Conversations.</p>' +
         '<p>What drives him is simple: helping people understand themselves, lead themselves, and build a life that feels like their own.</p></div>' +
-        '<p class="hint">This page explains the research the tool is built on. The researchers named here have not reviewed or endorsed it.</p>' + '<a class="link center tlr-link" href="https://www.motivate-coaching.com/thelivingroom" target="_blank" rel="noopener">About The Living Room (TLR) <span aria-hidden="true"><svg class="next-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></span><span class="sr"> (opens in a new tab)</span></a>' + '</section>';
+        '<p class="hint">This page explains the research the tool is built on. The researchers named here have not reviewed or endorsed it.</p>' + '<a class="link center tlr-link" href="https://www.the-living-room.com" target="_blank" rel="noopener">About The Living Room (TLR) <span aria-hidden="true"><svg class="next-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></span><span class="sr"> (opens in a new tab)</span></a>' + '</section>';
     },
     settings: function () {
       var s = S.settings;
       var sect = function (title, body, open) { return '<details class="sect"' + (open ? ' open' : '') + '><summary>' + title + '</summary><div class="sbody">' + body + '</div></details>'; };
-      var h = '<section class="screen settings"><div><h1>Settings</h1><p class="hint" id="syncStatus" style="margin:4px 0 0">' + syncLabel() + '</p></div>';
+      var h = '<section class="screen settings"><div><h1>Settings</h1><p class="hint" id="syncStatus" style="margin:4px 0 0">' + syncLabel() + '</p></div>' + foundingCard();
       // Stuart's own tools sit at the top so they're one tap away.
       if (isTester()) h += '<div class="card soft small"><span class="eyebrow">Your tools (only you see this)</span><a class="btn" href="https://motivate-coaching.github.io/tlr-hub/letsgo/admin.html">Analytics</a><a class="btn outline" href="https://motivate-coaching.github.io/tlr-hub/letsgo/admin.html#feedback">Feedback responses</a>' +
         '<button class="btn outline" data-act="copyfeedback">Copy the feedback link</button></div>';
@@ -777,7 +799,7 @@
             '<div class="chips">' + [[1, 'Today'], [3, '3 days'], [7, 'A week'], [14, 'Two weeks']].map(function (o) { return '<button class="chip" data-pause="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>') +
           '<p class="hint">Your history stays exactly as it is.</p>');
       }
-      h += sect('Walk it through', '<span>A minute to see yourself doing it. When suits you?</span><div class="chips">' + [['evening', 'The night before'], ['morning', 'In the morning']].map(function (o) { return '<button class="chip" data-walkwhen="' + o[0] + '" aria-pressed="' + (walkWhen() === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div><p class="hint">The night before suits early habits, like the gym first thing.</p>');
+      h += sect('Boost your chances', '<span>A minute to picture it and plan for what might get in the way. When suits you?</span><div class="chips">' + [['evening', 'The night before'], ['morning', 'In the morning']].map(function (o) { return '<button class="chip" data-walkwhen="' + o[0] + '" aria-pressed="' + (walkWhen() === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div><p class="hint">The night before suits early habits, like the gym first thing.</p>');
       h += sect('How it looks', '<div class="choices">' +
         '<button class="choice" data-view="full" aria-pressed="' + (s.view === 'full') + '"><b>Detailed</b><small>Examples, tips and your full progress</small></button>' +
         '<button class="choice" data-view="focus" aria-pressed="' + (s.view === 'focus') + '"><b>Focused</b><small>Just the essentials, calmer screens</small></button></div>' +
@@ -787,11 +809,11 @@
         '<span class="label">Marking things off your list</span><div class="chips">' + [['strike', 'Strike through'], ['tick', 'Tick']].map(function (o) { return '<button class="chip" data-mark="' + o[0] + '" aria-pressed="' + (markStyle() === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div><p class="hint">For a tap. A finger drawn across always strikes it through.</p>');
       if (S.habit) h += sect('My plan', '<b style="font-weight:600">' + esc(habitName()) + '</b>' +
         '<button class="btn outline" data-go="plan">See and change my plan</button>' +
-        '<button class="btn outline" data-length="settings">Review after: ' + (S.habit.length === 365 ? '1 year' : S.habit.length + ' days') + '</button>' +
+        '<button class="btn outline" data-length="settings">Look back after: ' + (S.habit.length === 365 ? '1 year' : S.habit.length + ' days') + '</button>' +
         '<button class="link" data-act="newhabit" style="align-self:flex-start">Start a new plan</button>');
       h += sect('You and your data', '<div class="field"><label class="label" for="sname">Your first name</label><textarea id="sname" rows="1" data-name="1" autocomplete="given-name" placeholder="So we can say hello">' + esc(firstName()) + '</textarea></div>' +
         (user ? '<span>Signed in as <b>' + esc(user.email) + '</b></span>' : '<span>Saved on this device only.</span><button class="btn" data-account="settings">Save my progress</button>') +
-        '<button class="switch" role="switch" aria-checked="' + (s.stuNotes !== false) + '" data-toggle="stunotes"><span><b>Tips from Stu ' + AI_TAG + '</b><span class="hint">Stu (AI) reads your day notes to suggest a tweak now and then, and a weekly look back. Sent to Anthropic to write the reply, never stored or used to train AI.</span></span><span class="track"></span></button>' +
+        '<button class="switch" role="switch" aria-checked="' + (s.stuNotes !== false) + '" data-toggle="stunotes"><span><b>Tips from Buddy ' + AI_TAG + '</b><span class="hint">Buddy, your AI coach, reads your day notes to suggest a tweak now and then, and a weekly look back. Sent to Anthropic to write the reply, never stored or used to train AI.</span></span><span class="track"></span></button>' +
         '<button class="switch" role="switch" aria-checked="' + (s.analytics !== false) + '" data-toggle="analytics"><span><b>Help improve <span class="brand">Let’s Go<span class="bang">!</span></span></b><span class="hint">Shares which buttons you tap, never what you write.</span></span><span class="track"></span></button>' +
         (user ? '<button class="switch" role="switch" aria-checked="' + !!s.marketing + '" data-toggle="marketing"><span><b>Ideas and updates from Stuart</b><span class="hint">Occasional emails. Off unless you choose.</span></span><span class="track"></span></button>' : '') +
         '<p class="hint">Your notes are private to you. During the pilot, Stuart can see your plan and how often you show up, never your notes. Words you type into the AI helper are sent to our AI provider, Anthropic, only to suggest ideas, and we don’t keep them.</p>' +
@@ -799,7 +821,7 @@
         '<a class="link" href="privacy.html" style="align-self:flex-start">Privacy notice</a>' + '<a class="link" href="terms.html" style="align-self:flex-start">Terms of use</a>' +
         '<button class="switch" role="switch" aria-checked="' + !!s.tlrMember + '" data-act="tlrtoggle"><span><b>I’m in The Living Room</b><span class="hint">Shows member prices for booster calls.</span></span><span class="track"></span></button>' + (user ? '<button class="link" data-act="signout" style="align-self:flex-start">Sign out</button>' : ''));
       if (!isStandalone()) h += sect('Get the app', '<span>Put it on your home screen so it opens like an app.</span><button class="btn outline" data-act="install">Show me how</button>');
-      h += sect('About', '<button class="link" data-go="science" style="align-self:flex-start">The science behind it</button><a class="link tlr-link" href="https://www.motivate-coaching.com/thelivingroom" target="_blank" rel="noopener" style="align-self:flex-start">About The Living Room (TLR) <span aria-hidden="true"><svg class="next-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></span><span class="sr"> (opens in a new tab)</span></a><p class="hint" style="margin:4px 0 0">Let’s Go!™ is a trade mark of Stuart Fairbairns, trading as Motivate Coaching.</p>');
+      h += sect('About', '<button class="link" data-go="science" style="align-self:flex-start">The science behind it</button><a class="link tlr-link" href="https://www.the-living-room.com" target="_blank" rel="noopener" style="align-self:flex-start">About The Living Room (TLR) <span aria-hidden="true"><svg class="next-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></span><span class="sr"> (opens in a new tab)</span></a><p class="hint" style="margin:4px 0 0">Let’s Go!™ is a trade mark of Stuart Fairbairns, trading as Motivate Coaching.</p>');
       return h + '</div></section>';
     },
     edit: function () { ui.planEdit = true; return focusEditor(); },
@@ -836,10 +858,26 @@
         '<button class="link center" data-act="plannotnow">Not now</button>' +
         '<p class="hint">Your plan is on this device. Sign in to back it up and choose reminders. <a href="privacy.html">How we look after your data</a></p></section>';
     },
+    door: function () {
+      if (sb && !authChecked) return '<section class="screen"><p class="hint" style="text-align:center;margin-top:40px">Opening…</p></section>';
+      if (ui.authStep === 'code') return screens.account();
+      return '<section class="screen"><div><div class="eyebrow">Founding members</div><h1>Welcome' + (ui.inviteName ? ', ' + esc(ui.inviteName) : '') + '</h1></div>' +
+        '<p class="lede"><span class="brand">Let’s Go<span class="bang">!</span></span> is invite-only for now. Pop in the email your invite came to and we’ll send you a six-digit code. No password.</p>' +
+        '<div class="card soft small"><span><b>Your first month is free.</b> It starts the day you first sign in. We’ll remind you before it ends, and nothing is ever charged unless you choose a plan.</span></div>' +
+        '<div class="field"><label class="label" for="aemail">Email</label><input class="input" id="aemail" type="email" autocomplete="email" inputmode="email" value="' + esc(ui.authEmail || '') + '"></div>' +
+        (S.consentAt ? '' : '<label class="consent"><input type="checkbox" id="aconsent"><span>I agree to <span class="brand">Let’s Go<span class="bang">!</span></span> storing my habit, progress and notes so it can run for me. <a href="privacy.html">Privacy</a></span></label>') +
+        '<p class="err" id="aerr"' + (ui.doorMsg ? '' : ' hidden') + '>' + esc(ui.doorMsg || '') + '</p><button class="btn" data-act="sendcode">Send my code</button>' +
+        '<p class="hint">No invite yet? It opens to everyone soon. <a href="privacy.html">How we look after your data</a></p></section>';
+    },
     account: function () {
       var priv = '<p class="hint">This version connects to your existing Let’s Go account. Signed-in plan changes sync to that account. <a href="privacy.html">How we look after your data</a></p>';
       var pl = ui.authFrom === 'plan';
-      if (ui.authStep === 'code') return '<section class="screen"><div><div class="eyebrow">' + (pl ? 'Activate your plan' : 'Save my progress') + '</div><h1>Check your email</h1></div>' +
+      // Already signed in: say so, rather than asking for an email again (note 5, 17 Nov 2026).
+      if (user && user.email && ui.authStep !== 'code') return '<section class="screen"><div><div class="eyebrow">My account</div><h1>You’re signed in</h1></div>' +
+        '<div class="card soft"><span>Signed in as <b>' + esc(user.email) + '</b></span><span class="hint">' + syncLabel() + '</span></div>' +
+        '<p class="lede">Your plan and progress are backed up to this account. Sign in with the same email on any device to pick up where you left off.</p>' +
+        '<div class="spacer"></div><button class="btn" data-go="' + (S.habit ? 'tracker' : 'landing') + '">' + (S.habit ? 'Go to Today' : 'Done') + '</button><button class="link center" data-act="signout">Sign out</button></section>';
+      if (ui.authStep === 'code') return '<section class="screen"><div><div class="eyebrow">' + (pl ? 'Activate your plan' : !doorOpen() ? 'Founding members' : 'Save my progress') + '</div><h1>Check your email</h1></div>' +
         '<p class="lede">' + (pl ? 'We’ve sent your plan and a 6-digit code to <b>' + esc(ui.authEmail) + '</b>. Pop the code in below to activate your plan and get started today.' : 'We’ve sent a 6-digit code to <b>' + esc(ui.authEmail) + '</b>.') + '</p>' +
         '<div class="field"><label class="label" for="acode">Your code</label><div class="otp"><input id="acode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-describedby="aerr"><div class="otp-boxes" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div></div></div>' +
         '<p class="err" id="aerr" hidden></p><button class="btn" data-act="verifycode">' + (pl ? 'Activate my plan' : 'Sign in') + '</button>' +
@@ -935,9 +973,9 @@
   function listSection() {
     if (!S.habit) return '';
     var mine = tasks(null, false), loose = tasks(null, true), wl = whyLine(), hp = (extra().helpers || []).filter(function (x) { return !(S.habit.tasks || []).some(function (t) { return t.text === x; }); });
-    var h = '<section class="sec" id="yourlist">' + secHead('task', 'Your list') + (S.settings.view === 'focus' ? '' : '<p class="hint" style="margin:-6px 0 0">Tap to tick off.</p>') +
+    var h = '<section class="sec" id="yourlist">' + secHead('task', 'To-do list') + '<p class="hint" style="margin:-6px 0 0">One-off things to do, like booking a class or buying trainers. Tap to tick them off.</p>' +
       (wl ? '<p class="whyfor">What it’s all for: “' + esc(wl) + '”</p>' : '') +
-      '<div class="tgroup"><span class="eyebrow">For ' + esc(habitName()) + '</span>' + (mine.length ? taskGroup(mine) : '<p class="hint" style="margin:0">One-off steps for your plan.</p>') + '</div>' +
+      '<div class="tgroup"><span class="eyebrow">For ' + esc(habitName()) + '</span>' + (mine.length ? taskGroup(mine) : '<p class="hint" style="margin:0">Nothing here yet.</p>') + '</div>' +
       (loose.length ? '<div class="tgroup"><span class="eyebrow">Everything else</span>' + taskGroup(loose) + '</div>' : '') +
       (hp.length ? '<div class="tgroup"><span class="eyebrow">Ideas from your plan</span><div class="starters">' + hp.slice(0, 4).map(function (x) { return '<button class="chip" data-helpertask="' + esc(x) + '">+ ' + esc(x) + '</button>'; }).join('') + '</div></div>' : '') +
       addTaskField('plan') + '</section>';
@@ -947,10 +985,10 @@
   function listToday(compact) {
     if (!S.habit) return '';
     var all = tasks(), todo = all.filter(function (t) { return !taskDone(t); }), doneToday = all.filter(function (t) { return taskDone(t) && t.extra.doneAt.slice(0, 10) === todayStr(); });
-    if (!all.length) return compact ? '' : '<div class="listline"><span>One-off steps</span><button class="link" data-golist="1">Add to my list</button></div>';
-    if (compact) return '<button class="listline btnline" data-golist="1"><span><b>Your list</b> · ' + todo.length + ' to do</span><span class="chev" aria-hidden="true">›</span></button>';
+    if (!all.length) return compact ? '' : '<div class="listline"><span><b>To-do list</b><small style="display:block;font-size:11px;color:var(--text-mid)">One-off things, like booking a class</small></span><button class="link" data-golist="1">Add one</button></div>';
+    if (compact) return '<button class="listline btnline" data-golist="1"><span><b>To-do list</b> · ' + todo.length + ' to do</span><span class="chev" aria-hidden="true">›</span></button>';
     var show = todo.filter(function (t) { return !t.extra.loose; }).concat(todo.filter(function (t) { return t.extra.loose; })).slice(0, 3).concat(doneToday.slice(0, 2));
-    return '<section class="sec listsec">' + secHead('task', 'Your list', '<button class="link" data-golist="1" style="min-height:0;font-size:13px">See all (' + all.length + ')</button>') + show.map(taskRow).join('') +
+    return '<section class="sec listsec">' + secHead('task', 'To-do list', '<button class="link" data-golist="1" style="min-height:0;font-size:13px">See all (' + all.length + ')</button>') + show.map(taskRow).join('') +
       (todo.length > 3 ? '<p class="hint" style="margin:0">' + (todo.length - 3) + ' more on your list.</p>' : !todo.length ? '<p class="hint" style="margin:0">All done. Nice work.</p>' : '') + '</section>';
   }
   function weekStruck() {
@@ -1080,7 +1118,16 @@
     return html + '</details></section>';
   }
   function intentionLine() {
-    var x = extra().intention; return x ? '<button class="link" data-act="goaledit">My goal · Edit / check in</button><p class="intention-line"><span>Your focus</span>“' + esc(x) + '”</p>' : '';
+    // My focus sits at the top, in their voice; tapping it opens the goal editor (note 48, 18 Nov 2026).
+    var x = extra().intention; return x ? '<button class="intention-line" data-act="goaledit"><span>My focus</span><b>' + esc(x) + '</b></button>' : '';
+  }
+  // "Why this is important to me": every reason they gave, quoted word for word, tucked away until they open it (note 46).
+  function whyCard() {
+    var h = S.habit, x = extra(), L = (x.reasons || []).slice();
+    [h.matters, h.deeper].forEach(function (r) { r = String(r || '').trim(); if (r && L.indexOf(r) < 0) L.push(r); });
+    if (!L.length) return '';
+    return '<details class="ask whycard"><summary>Why this is important to me</summary><ul>' + L.map(function (r) { return '<li>“' + esc(r) + '”</li>'; }).join('') + '</ul>' +
+      ((h.towards || '').trim() ? '<p class="hint">Three months from now: “' + esc(h.towards.trim()) + '”</p>' : '') + '<button class="link" data-act="corewhy" style="align-self:flex-start">Add or change a reason</button></details>';
   }
   function coreStatus() {
     if (!S.habit) return { reason: false, recovery: false, done: 0 };
@@ -1090,7 +1137,7 @@
   function coreSetupCard() {
     if (!S.habit || !extra().coreSetupVersion) return '';
     var c = coreStatus(); if (c.done === 3) return '';
-    return '<section class="core-setup" aria-label="Your start"><div class="row"><span class="eyebrow">Your start</span><span class="core-count">' + c.done + ' of 3</span></div><div class="core-stages"><span>✓ Your plan</span><span>' + (c.reason ? '✓ ' : '') + 'Your reason</span><span>' + (c.recovery ? '✓ ' : '') + 'Your way back</span></div><h2>' + (!c.reason ? 'What makes this worth doing?' : 'Make room for real life.') + '</h2><p>' + (!c.reason ? 'Connect this step to what matters in your life.' : 'A missed day can happen. Decide what will help you return.') + '</p><button class="btn" data-act="' + (!c.reason ? 'corewhy' : 'corereturn') + '">' + (!c.reason ? 'Add my reason' : 'Plan my way back') + '</button></section>';
+    return '<section class="core-setup" aria-label="Your start"><div class="row"><span class="eyebrow">Your start</span><span class="core-count">' + c.done + ' of 3</span></div><div class="core-stages"><span>✓ Your plan</span><span>' + (c.reason ? '✓ ' : '') + 'Your reason</span><span>' + (c.recovery ? '✓ ' : '') + 'Your way back</span></div><h2>' + (!c.reason ? 'Why is this habit important to me?' : 'How will I come back after a tough day?') + '</h2>' + (!c.reason ? stuCard('When it gets tough, your reason is what brings you back. Take a minute to connect this action to what really matters to you.') : stuCard('Some days won’t go to plan. Decide now what will help you come back.')) + '<button class="btn" data-act="' + (!c.reason ? 'corewhy' : 'corereturn') + '">' + (!c.reason ? 'Add my reason' : 'Plan my way back') + '</button></section>';
   }
   function openCore(kind) {
     if (!S.habit) return;
@@ -1102,9 +1149,14 @@
     if (!S.habit) return screens.landing();
     var d = S.setupDraft; if (!d || d.habitId !== S.habit.id) return screens.tracker();
     var why = d.kind === 'why', field = function (id, key, label, placeholder) { return '<div class="field"><label class="label" for="' + id + '">' + label + '</label><textarea id="' + id + '" rows="2" data-corebind="' + key + '" placeholder="' + placeholder + '">' + esc(d[key] || '') + '</textarea></div>'; };
-    return '<section class="screen core-screen"><span class="eyebrow">Your start · ' + (why ? 'Your reason' : 'Your way back') + '</span><h1>' + (why ? 'What would make this worth doing?' : 'How will you come back?') + '</h1><div class="intent-summary"><span class="eyebrow">Your step</span><p>' + esc(actText(mainAct())) + '</p></div>' +
-      (why ? '<p class="lede">What would this give you, or make more room for? A few honest words are enough.</p>' + field('corereason', 'reason', 'This matters to me because…', 'e.g. I want energy left for my family') + '<details class="ask"><summary>Explore what this could change</summary>' + field('coretowards', 'towards', 'What would life look or feel like?', 'In your own words') + field('coredeeper', 'deeper', 'And what would that mean for you?', 'For you, or the people around you') + field('coresign', 'sign', 'An early sign it’s working', 'Something you would notice') + '</details>' : '<p class="lede">You don’t need a perfect run. Give yourself a practical next move for when life interrupts.</p>' + field('corereturn', 'returnPlan', 'If I miss a planned day, I’ll…', 'e.g. Do the smaller version at my next planned opportunity') + field('coresmall', 'small', 'My smaller version', 'e.g. Put my shoes on and walk for two minutes') + '<p class="hint">Your history stays. Coming back counts.</p>') +
-      '<div class="spacer"></div><button class="btn" data-act="coresave"' + (String(d[why ? 'reason' : 'returnPlan'] || '').trim() ? '' : ' disabled') + '>' + (why ? 'Save my reason' : 'Save my way back') + '</button><button class="link center" data-go="tracker">Back to Today</button></section>';
+    // Notes 46 and 49 (18 Nov 2026): the question reads as dark as a title, tap-to-add reasons, and a picture of three months from now
+    // that hands straight on to the way back (picturing success works when it's paired with what might get in the way).
+    var chips = REASON_CHIPS.map(function (r) { return '<button class="chip" data-reasonchip="' + esc(r) + '">' + esc(r) + '</button>'; }).join('');
+    return '<section class="screen core-screen"><span class="eyebrow">Your start · ' + (why ? 'Your reason' : 'Your way back') + '</span><h1>' + (why ? 'Why is this habit important to me?' : 'How will I come back after a tough day?') + '</h1><div class="intent-summary"><span class="eyebrow">My action</span><p>' + esc(actText(mainAct())) + '</p></div>' +
+      (why ? field('corereason', 'reason', 'This matters to me because…', 'Add as many reasons as you like') + '<div class="chips reason-chips" aria-label="Tap to add a reason">' + chips + '</div>' +
+        '<details class="ask"' + ((d.towards || d.deeper || d.sign) ? ' open' : '') + '><summary>Picture three months from now</summary><p class="core-q">Imagine it’s three months from now and you’ve done it. Look back.</p>' + field('coretowards', 'towards', 'How are you feeling?', 'In your own words') + field('coredeeper', 'deeper', 'What’s changed in your life?', 'For you, or the people around you') + field('coresign', 'sign', 'An early sign it’s working', 'Something you would notice') + '<p class="hint">Next, in Your way back, you’ll plan for what might get in the way.</p></details>'
+        : '<p class="core-q">No perfect run needed. What’s your next move when life gets in the way?</p>' + field('corereturn', 'returnPlan', 'If a planned day slips by, I’ll…', 'e.g. Do my lighter version at the next chance') + field('coresmall', 'small', 'My lighter version on a tough day', 'e.g. Put my shoes on and walk for two minutes')) +
+      '<div class="spacer"></div><button class="btn" data-act="coresave"' + (String(d[why ? 'reason' : 'returnPlan'] || '').trim() ? '' : ' disabled') + '>' + (why ? 'Save my reason' : 'Save my way back') + '</button><button class="link center back-arrow" data-go="tracker"><span aria-hidden="true">←</span> Back to Today</button></section>';
   }
   function saveCore() {
     var d = S.setupDraft, h = S.habit; if (!h || !d || d.habitId !== h.id) return;
@@ -1193,6 +1245,7 @@
   function render() {
     var s = screens[S.screen] ? S.screen : 'landing';
     if (s === 'tracker' && !S.habit) s = 'landing';
+    if (!doorOpen()) s = 'door';
     document.documentElement.setAttribute('data-screen', s);
     var headerSignin = document.getElementById('headerSignin');
     if (headerSignin) { headerSignin.hidden = s !== 'landing'; headerSignin.textContent = user ? 'My account' : 'Sign in'; }
@@ -1205,9 +1258,10 @@
     view.innerHTML = screens[s]();
     view.querySelectorAll('textarea').forEach(function (t) { if (!t.hasAttribute('aria-label') && !view.querySelector('label[for="' + t.id + '"]')) { var th = view.querySelector('h1'); t.setAttribute('aria-label', t.getAttribute('placeholder') || (th ? th.textContent : 'Your answer')); } t.setAttribute('spellcheck', 'true'); t.setAttribute('autocorrect', 'on'); if (!t.hasAttribute('autocapitalize')) t.setAttribute('autocapitalize', 'sentences'); });
     sideFoot();
-    backBtn.classList.toggle('ghost', !BACK[s] && !ui.hist.length);
-    fwdBtn.classList.toggle('ghost', !ui.fwd.length);
-    settingsBtn.classList.toggle('ghost', s === 'settings' || (!isTester() && (!S.habit || ['what', 'when', 'less', 'feel', 'often', 'dimmer', 'hard'].indexOf(s) >= 0)));
+    // A way back on every screen except the two homes (Stu, 17 Nov 2026), and never on the invite door.
+    backBtn.classList.toggle('ghost', s === 'door' || s === 'landing' || (s === 'tracker' && !ui.hist.length));
+    fwdBtn.classList.toggle('ghost', s === 'door' || !ui.fwd.length);
+    settingsBtn.classList.toggle('ghost', s === 'settings' || s === 'door' || (!isTester() && (!S.habit || ['what', 'when', 'less', 'feel', 'often', 'dimmer', 'hard'].indexOf(s) >= 0)));
     view.querySelectorAll('textarea').forEach(grow);
     if (s === 'words') startSphere();
     window.scrollTo(0, 0);
@@ -1249,6 +1303,7 @@
   window.addEventListener('popstate', function () { if (ui.depth > 0) ui.depth--; if (document.querySelector('.sheet-bg')) { var sh = document.querySelector('.sheet-bg'); sh.remove(); return; } goBack(true); });
   function appBack() { if (ui.depth > 0) { try { history.back(); return; } catch (e) {} } goBack(); }
   function goBack() {
+    if (S.screen === 'slipped' && ui.struggle) { ui.struggle = null; return render(); }
     if (S.screen === 'find' && S.find && S.find.version === 2) { if (S.find.step > 0) return editDiscovery(S.find); return go('landing'); }
     if (S.screen === 'find' && S.find && S.find.focus) {
       var ff = S.find;
@@ -1307,10 +1362,10 @@
   }
   function helperResources() {
     var hp = extra().helpers || []; if (!hp.length) return '';
-    return '<details class="ask"><summary>Ideas to get started</summary><div class="helper-links">' + hp.map(function (x) { return '<a class="link" target="_blank" rel="noopener" href="https://www.google.com/search?q=' + encodeURIComponent(x) + '">' + esc(x) + '<span class="sr"> (opens a search in a new tab)</span></a>'; }).join('') + '</div></details>';
+    return '<details class="ask helpstart"><summary>To help you get started</summary><div class="helper-links">' + hp.map(function (x) { return '<a class="link" target="_blank" rel="noopener" href="https://www.google.com/search?q=' + encodeURIComponent(x) + '">' + esc(x) + '<span class="sr"> (opens a search in a new tab)</span></a>'; }).join('') + '</div><button class="link" data-go="askstu" style="align-self:flex-start">Ask Stu (AI) for help with this</button></details>';
   }
   function humanSupport() {
-    return supportLive() ? '<details class="ask human-support"><summary>Talk to a real person</summary>' + supportCard() + '</details>' : '';
+    return supportLive() ? '<details class="ask human-support"' + (ui.supportOpen ? ' open' : '') + '><summary>Talk to a real person</summary>' + supportCard() + '</details>' : '';
   }
   function archiveView(index) {
     var f = S.archive[index]; if (!f) return;
@@ -1330,7 +1385,7 @@
   function landPreview() {
     var dots = ['on', 'on', 'rest', 'on small', 'today', 'ahead', 'ahead'].map(function (c, i) { return '<span class="wd ' + c + '"><span>' + 'MTWTFSS'.charAt(i) + '</span><i></i></span>'; }).join('');
     return '<div class="landprev" aria-hidden="true"><div class="lp-phone">' +
-      '<div class="focushero"><span class="pill">Day 9 of 30</span><div class="eyebrow">My focus</div><h1>Feel fitter and stronger</h1><div class="meter"><i style="width:30%"></i></div><span class="fh-cap">Review in 22 days</span></div>' +
+      '<div class="focushero"><span class="pill">Day 9 of 30</span><div class="eyebrow">My focus</div><h1>Feel fitter and stronger</h1><div class="meter"><i style="width:30%"></i></div><span class="fh-cap">Look back in 22 days</span></div>' +
       '<section class="sec today"><div class="sec-h"><span class="ic"><svg viewBox="0 0 24 24">' + ICON.today + '</svg></span><h2>Today</h2></div>' +
       '<div class="actcard done"><div class="act-top"><b class="act-t">Stretch for 10 minutes</b><span class="act-s">After I make my morning coffee</span></div><div class="act-done"><span class="tickdot">' + checkIcon('#FFFFFF') + '</span><span>Done today</span></div></div>' +
       '<div class="actcard"><div class="act-top"><b class="act-t">Play padel</b><span class="act-s">0 of 1 this week</span></div><span class="btn showup-btn">' + checkIcon('#FFFFFF') + 'Done</span></div></section>' +
@@ -1498,11 +1553,11 @@
     if (wk) sub.push(wk.done + ' of ' + wk.target + ' this week');
     var h = '<div class="actcard' + (done ? ' done' : '') + '" data-actcard="' + a.id + '"><div class="act-top"><b class="act-t">' + esc(a.text) + '</b>' + (sub.length ? '<span class="act-s">' + esc(sub.join(' · ')) + '</span>' : '') + '</div>';
     if (done) {
-      h += '<div class="act-done"><span class="tickdot' + (e.kind === 'small' ? ' small' : '') + '">' + checkIcon('#FFFFFF') + '</span><span>' + (e.kind === 'small' ? 'Lighter version done' : 'Done today') + '</span></div>' +
+      h += '<div class="act-done"><span class="tickdot' + (e.kind === 'small' ? ' small' : '') + '">' + checkIcon('#FFFFFF') + '</span><span>' + 'Showed up today' + '</span></div>' +
         '<div class="row act-tools"><button class="link" data-note="' + a.id + '">' + (e.note ? 'Edit note' : 'Add a note') + '</button><button class="link" data-unlog="' + a.id + '">Undo</button></div>';
     } else {
-      h += '<button class="btn showup-btn" data-log="full" data-a="' + a.id + '">' + checkIcon('#FFFFFF') + 'Done' + '</button>' +
-        (a.small ? '<button class="btn outline lighter-btn" data-log="small" data-a="' + a.id + '"><span>Smaller version</span><small>' + esc(a.small) + '</small></button>' : '') +
+      h += '<button class="btn showup-btn" data-log="full" data-a="' + a.id + '">' + checkIcon('#FFFFFF') + 'I showed up today' + '</button>' +
+        (a.small ? '<button class="link lighter-link" data-log="small" data-a="' + a.id + '" title="' + esc(a.small) + '">Tough day? I did my lighter version</button>' : '') +
         (compact ? '' : (e && e.note ? '<button class="link" data-note="' + a.id + '" style="align-self:flex-start">Edit note</button>' : ''));
     }
     return h + '</div>';
@@ -1532,9 +1587,9 @@
   function focusTracker() {
     var t = todayNum(), L = S.habit.length;
     var h = '<section class="screen focus fmin"><div class="row"><h1>Today.</h1><button class="chip" data-act="nextfull">Detailed view</button></div><p class="hint">' + esc(habitName()) + '</p>' + (mineLine() && t <= L ? '<p class="mineline c">“' + esc(mineLine()) + '”</p>' : '');
-    h += '<div class="big">' + intentionLine() + todaySection(true) + '</div>' + stuTipHTML() + (whyLine() ? '<p class="focus-reason">“' + esc(whyLine()) + '”</p>' : '') + coreSetupCard() + finishCard(true) + listToday(true);
+    h += '<div class="big">' + intentionLine() + todaySection(true) + '</div>' + stuTipHTML() + askStuEntry('today') + (whyLine() ? '<p class="focus-reason">“' + esc(whyLine()) + '”</p>' : '') + coreSetupCard() + finishCard(true) + listToday(true);
     if (t <= L) h += milestoneCard(t);
-    h += feedbackCard(t) + backupStatus() + askStuEntry('today');
+    h += feedbackCard(t) + backupStatus();
     var catchUp = catchDays().length;
     h += '<div class="spacer"></div><div class="fminfoot"><details class="ask"><summary>Past days</summary><div class="card" style="padding:16px">' + (catchUp ? catchUpCard() : '') + gridHTML(t, true) + '<p class="hint" style="margin:0">Tap any day to fill it in, change it or add a note.</p></div></details>' +
       '<button class="link" data-go="plan">My plan</button></div>';
@@ -1674,7 +1729,7 @@
   function reminderLine() {
     var st = reminderState(), t = fmtTime(S.settings.time);
     var when = { all: ' on planned days', some: ', a few times a week', quiet: ', only if you go quiet' }[S.settings.rhythm || 'all'] || ' on planned days';
-    return { paused: 'Nudges paused while you’re on a break', setup: 'Nudges are off until you add your email', push: 'Phone nudge at ' + t + when, email: 'Email nudge at ' + t + when, off: 'Nudges are off' }[st];
+    return { paused: 'Nudges paused while you’re on a break', setup: 'Off for now. Choose email or phone reminders', push: 'Phone nudge at ' + t + when, email: 'Email nudge at ' + t + when, off: 'Nudges are off' }[st];
   }
   function nextNudge() {
     var st = reminderState(); if (st !== 'email' && st !== 'push') return '';
@@ -1685,6 +1740,15 @@
     return '<p class="next-up">' + iconClock('#4A4A4A') + '<span>What happens next: <b>your nudge arrives ' + esc(when) + ' at ' + esc(fmtTime(S.settings.time)) + '</b>. Change it any time in Settings.</span></p>';
   }
 
+  // The tough-day plan, with the dimmer switch explained (Stu, 17 Nov 2026).
+  function dimmerWhy() {
+    return '<details class="ask whythis"><summary>Why have this?</summary><p>Think of showing up as a dimmer switch, not a light switch. Some days you’ll have 10 out of 10 to give, some days 1. If you only have 20% and you give it 20%, that’s you giving 100%. Having a lighter version ready means a tough day still counts, and you keep going.</p></details>';
+  }
+  function toughDayBlock(d, id) {
+    return '<div class="toughday"><h2>Let’s plan for the tough days</h2><p class="lede">On a tough day, how can you still show up? What’s a lighter version that keeps you on track?</p>' +
+      '<div class="field"><label class="label" for="' + id + '">On a tough day, I’ll... <span class="optional-label">optional</span></label><textarea id="' + id + '" rows="1" data-bind="dimmer" placeholder="e.g. walk for two minutes">' + esc(d.dimmer || '') + '</textarea></div>' + dimmerWhy() + '</div>';
+  }
+
   // ── Schedules: one picker, used in setup and when editing an action ───────
   function schedPicker(rule, from) {
     var r = rule || {}, k = !r.type ? '' : r.type === 'every' ? 'every' : r.type === 'weekly' ? 'weekly' : (r.days.length === 7 ? 'daily' : r.days.join() === '1,2,3,4,5' ? 'weekdays' : 'days');
@@ -1692,7 +1756,7 @@
     var h = '<div class="schedpick" role="group" aria-label="How often">' + opt('daily', 'Every day') + opt('weekdays', 'Weekdays') + opt('every', 'Every other day') + opt('weekly', 'A few times a week, any days') + opt('days', 'On set days') + '</div>';
     if (k === 'days') h += '<span class="label">Which days?</span><div class="days">' + [1, 2, 3, 4, 5, 6, 0].map(function (i) { return '<button class="chip" data-sday="' + i + '" data-sfrom="' + from + '" aria-pressed="' + (r.days.indexOf(i) >= 0) + '" aria-label="' + DAY_LABELS[i] + '">' + DAY_NAMES[i] + '</button>'; }).join('') + '</div>';
     if (k === 'weekly') h += '<span class="label">How many times a week?</span><div class="chips">' + [1, 2, 3, 4, 5, 6].map(function (n) { return '<button class="chip" data-stimes="' + n + '" data-sfrom="' + from + '" aria-pressed="' + (r.times === n) + '">' + n + '</button>'; }).join('') + '</div>';
-    if (k === 'every') h += '<span class="label">How often?</span><div class="chips">' + [2, 3].map(function (n) { return '<button class="chip" data-severy="' + n + '" data-sfrom="' + from + '" aria-pressed="' + (r.n === n) + '">Every ' + (n === 2 ? 'other' : n + 'rd') + ' day</button>'; }).join('') + '</div>';
+    if (k === 'every') h += '<span class="label">How many days apart?</span><div class="chips">' + [2, 3].map(function (n) { return '<button class="chip" data-severy="' + n + '" data-sfrom="' + from + '" aria-pressed="' + (r.n === n) + '">Every ' + (n === 2 ? 'other' : n + 'rd') + ' day</button>'; }).join('') + '</div>';
     return h;
   }
   function schedRuleFor(from) { return from === 'edit' ? (ui.edit || {}).rule : S.draft.sched; }
@@ -1732,7 +1796,7 @@
     if (mineLine()) L.push('My words: ' + mineLine());
     if (a.small) L.push('Tough day? ' + a.small + '. That counts too.');
     L.push('');
-    L.push(whyLine(S.habit) ? 'Why it matters to you: “' + whyLine(S.habit) + '”' : 'What you’re moving towards: ' + (w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w[0]) + '.');
+    if (whyLine(S.habit)) L.push('Why it matters to you: “' + whyLine(S.habit) + '”'); else if (w.length) L.push('What you’re moving towards: ' + (w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w[0]) + '.');
     if ((hard.start || '').trim()) L.push('When you can’t get started, you said: “' + hard.start.trim() + '”');
     if ((hard.spark || '').trim()) L.push('What reminds you why it matters: “' + hard.spark.trim() + '”');
     L.push('');
@@ -1778,20 +1842,21 @@
     var ws = words(), chips = ws.length === 1 && /\s/.test(ws[0]) ? '<b>' + esc(ws[0].charAt(0).toUpperCase() + ws[0].slice(1)) + '</b>' : '<div class="pchips">' + ws.map(function (w, i) { return '<span' + (i === 0 ? ' class="first"' : '') + '>' + esc(w.toLowerCase()) + '</span>'; }).join('') + '</div>';
     var out = '<div class="pA"><div class="plancard">' + row(PICON.what, less ? 'I’m cutting back on' : 'My focus', '<b>' + esc(habitName()) + '</b>', focus ? '' : '<button class="pedit" data-act="editfocus">Edit</button>');
     if (mineLine()) out += row(PICON.why, 'My words', '<b>“' + esc(mineLine()) + '”</b>', '');
-    if (!focus) out += row(PICON.why, less ? 'What I’m moving towards' : 'What I’m moving towards', chips, '');
+    if (!focus && ws.length) out += row(PICON.why, 'What I’m moving towards', chips, focus ? '' : '<button class="pedit" data-act="editfocus">Edit</button>');
     if (whyLine(h)) out += row(PICON.why, 'Why it matters to me', '<b>“' + esc(whyLine(h)) + '”</b>', '');
     if (!focus && (h.sign || '').trim()) out += row(PICON.why, 'A sign it’s working', '<b>' + esc(h.sign.trim()) + '</b>', '');
     out += '</div></div><div class="pB">';
     out += '<div class="sec-h" style="margin-top:4px"><h2 style="font-size:20px">' + (less ? 'What I’ll do instead' : 'My actions') + '</h2></div><div class="plancard">';
     liveActs().forEach(function (a) {
       out += '<div class="prow act"><span class="pic">' + PICON.when + '</span><div class="pbody"><b>' + esc(a.text) + '</b><span class="psub">' + esc(describeRule(ruleNow(a))) + (anchorLine(a) ? ' · ' + esc(anchorLine(a)) : '') + '</span>' +
-        (a.small ? '<span class="psub">Tough day: ' + esc(a.small) + '</span>' : '') + '</div><button class="pedit" data-editact="' + a.id + '">Edit</button></div>';
+        '<details class="ask toughrow"><summary>What to do on a tough day</summary>' + (a.small ? '<p>' + esc(a.small) + '</p>' : '<p class="hint">Nothing yet.</p>') + '<button class="link" data-editact="' + a.id + '" style="align-self:flex-start">' + (a.small ? 'Change or add ideas' : 'Add one') + '</button></details>' +
+        '</div><button class="pedit" data-editact="' + a.id + '">Edit</button></div>';
     });
     out += '</div><button class="btn outline" data-editact="new">' + (liveActs().length ? 'Add another action' : 'Add an action') + '</button>' + laterCard() + '</div><div class="pC">';
-    out += '<div class="plancard">' + row(PICON.when, 'Review after', '<b>' + h.length + ' days</b><span class="psub">From ' + esc(prettyDate(h.start)) + ' to ' + esc(prettyDate(lastDate())) + '</span><button class="link" data-act="startdate" style="align-self:flex-start;font-size:14px;min-height:36px">Change start date</button>', '<button class="pedit" data-length="' + from + '">Change</button>') +
-      row(iconClock('#0F1215'), 'Nudges', '<b>' + esc(reminderLine()) + '</b>', '<button class="pedit" data-act="gosettings">Change</button>') + '</div>';
+    out += '<div class="plancard">' + row(PICON.when, 'Look back on my plan', '<b>In ' + h.length + ' days</b><span class="psub">On ' + esc(prettyDate(lastDate())) + ' I’ll look at how it’s gone and choose what’s next.</span><button class="link" data-act="startdate" style="align-self:flex-start;font-size:14px;min-height:36px">Change start date</button>', '<button class="pedit" data-length="' + from + '">Change</button>') +
+      row(iconClock('#0F1215'), 'Reminders', '<b>' + esc(reminderLine()) + '</b><span class="remicons" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg> Email <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg> Phone</span>', '<button class="pedit" data-act="gosettings">Change</button>') + '</div>';
     var hp = extra().helpers || [];
-    if (hp.length) out += '<div class="card soft"><span class="eyebrow">Might help you get started</span>' + hp.map(function (x) { return '<a class="link" target="_blank" rel="noopener" href="https://www.google.com/search?q=' + encodeURIComponent(x) + '" style="align-self:flex-start">' + esc(x) + ' <span aria-hidden="true"><svg class="next-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></span><span class="sr"> (opens a search in a new tab)</span></a>'; }).join('') + '</div>';
+    if (hp.length) out += '<details class="ask helpstart"><summary>To help you get started</summary>' + hp.map(function (x) { return '<a class="link" target="_blank" rel="noopener" href="https://www.google.com/search?q=' + encodeURIComponent(x) + '" style="align-self:flex-start">' + esc(x) + ' <span aria-hidden="true"><svg class="next-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></span><span class="sr"> (opens a search in a new tab)</span></a>'; }).join('') + '<button class="link" data-go="askstu" style="align-self:flex-start">Ask Stu (AI) for help with this</button></details>';
     return out + '</div>';
   }
   // Look back: where they started, in their words. Progress is judged on the near layers (the picture and the sign); the why is only quoted.
@@ -1803,14 +1868,16 @@
     return L.length ? '<div class="card heard"><b style="font-weight:600">Where you started</b>' + L.join('') + '</div>' : '';
   }
   function laterCard() {
-    var L = (S.habit.later || []).filter(function (x) { return !x.used; }); if (!L.length) return '';
-    var h = '<div class="card soft later"><span class="eyebrow">Waiting in Later</span><span class="hint" style="margin-top:-4px">Ideas you set aside. Use one whenever you’re ready.</span>';
+    // Other possible actions (note 38): never repeat the focus itself as an idea.
+    var same = function (x) { return String(x.kind === 'action' ? x.text : x.title || '').trim().toLowerCase() === String(habitName() || '').trim().toLowerCase(); };
+    var L = (S.habit.later || []).filter(function (x) { return !x.used && !same(x); });
+    var h = '<details class="ask later"><summary>Other possible actions' + (L.length ? ' (' + L.length + ')' : '') + '</summary><span class="hint">Ideas to add whenever you’re ready.</span>';
     S.habit.later.forEach(function (x, i) {
-      if (x.used) return;
+      if (x.used || same(x)) return;
       h += '<div class="laterrow"><div><b>' + esc(x.kind === 'action' ? x.text : x.title) + '</b><span class="hint">' + (x.kind === 'action' ? 'An action for this focus' + (x.schedule ? ' · ' + esc(describeRule(x.schedule)) : '') : 'Another focus') + '</span></div>' +
         '<div class="row" style="gap:10px;justify-content:flex-start">' + (x.kind === 'action' ? '<button class="chip" data-lateruse="' + i + '">Add to my plan</button>' : '<button class="chip" data-laterfocus="' + i + '">Start this next</button>') + '<button class="link" data-laterdrop="' + i + '" style="font-size:14px">Remove</button></div></div>';
     });
-    return h + '</div>';
+    return h + '<button class="btn amber" data-go="askstu">Ask Buddy for more ideas</button></details>';
   }
   function archiveCard() {
     var A = S.archive || []; if (!A.length) return '';
@@ -1926,7 +1993,7 @@
     return f;
   }
   function discoveryManual(f) {
-    return '<details class="ask"' + (f.manual ? ' open' : '') + '><summary>Write my own action</summary><div class="field"><label class="label" for="ownch">What will you do?</label><textarea id="ownch" rows="2" placeholder="e.g. Walk around the block">' + esc(f.own || '') + '</textarea></div><button class="btn outline" data-find="own">Use mine</button></details>';
+    return '<details class="ask"' + (f.manual ? ' open' : '') + '><summary>I’ve got my own idea</summary><div class="field"><label class="label" for="ownch">What will you do?</label><textarea id="ownch" rows="2" placeholder="e.g. Walk around the block">' + esc(f.own || '') + '</textarea></div><button class="btn outline" data-find="own">Use mine</button></details>';
   }
   function findScreen() {
     var f = discoveryState();
@@ -1985,7 +2052,7 @@
   function careText(ai) { return ai && (ai.at_risk || /[a-z]{3}/i.test(String(ai.care || ''))) ? BEYOND : ''; }
   function ideasScreen(f) {
     var top = '<section class="screen"><span class="eyebrow">Ideas for you · AI suggestions</span>';
-    var controls = '<div class="chips discovery-controls"><button class="chip" data-find="easier">Too demanding</button><button class="chip" data-find="different">Different approach</button><button class="chip" data-find="editanswer">Edit my answer</button></div>';
+    var controls = '<div class="chips discovery-controls"><button class="chip" data-find="easier">Make them easier</button><button class="chip" data-find="different">Show different ideas</button>' + ((f.rounds || []).length ? '<button class="chip" data-find="prevround">Back to the earlier ideas</button>' : '') + '<button class="chip" data-find="editanswer">Edit my answer</button></div>';
     if (f.ai && careText(f.ai)) return top + safeHTML(true) + '<button class="link" data-find="editanswer">Edit my answer</button></section>';
     var areas = f.ai && f.ai.areas || [];
     if (!areas.length) {
@@ -1995,6 +2062,7 @@
     }
     var ar = areas[f.area || 0] || areas[0];
     var html = top + '<h1>Where would you like to start?</h1>';
+    if (areas.length > 1) html += stuCard('There’s more than one thing here. Pick one to start with. Working on one at a time is what makes it stick, and the others will wait for you.');
     if (areas.length > 1) html += '<div class="chips" role="group" aria-label="Choose a focus">' + areas.map(function (x, i) { return '<button class="chip" data-find="area" data-i="' + i + '" aria-pressed="' + (i === (f.area || 0)) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>';
     html += '<div class="why"><span class="eyebrow">Why these could fit · ' + esc(ar.name) + '</span><span>' + esc(ar.insight || ar.noticed) + '</span></div><p class="hint">Pick a starting point. You can edit it and choose how often before it becomes your plan.</p><div class="discovery-ideas">';
     ar.challenges.forEach(function (c, i) { html += '<button class="choice" data-find="take" data-i="' + i + '"><b>' + esc(c.title) + '</b><span>' + esc(c.daily) + '</span>' + (c.why ? '<small>' + esc(c.why) + '</small>' : '') + '<small>Make this mine →</small></button>'; });
@@ -2119,6 +2187,10 @@
       (f.rounds || (f.rounds = [])).push({ at: nowISO(), answer: f.answer, ideas: f.ai });
       f.ai = null; f.aiTried = false; f.area = 0; save(false); return render();
     }
+    if (a === 'prevround') {
+      var rd = (f.rounds || []).pop(); if (!rd || ui.aiBusy) return;
+      (f.refinements || []).pop(); f.ai = rd.ideas; f.aiTried = true; f.aiFor = discoveryKey(f); f.area = 0; f.r = 'ideas'; save(false); return render();
+    }
     if (a === 'theme' || a === 'themeown') {
       var all = (f.themes && f.themes.themes) || [], pick = a === 'theme' ? (all[+b.dataset.i] || {}).name : ((document.getElementById('ownfocus') || {}).value || '').replace(/\s+/g, ' ').trim();
       if (!pick) { toast('Write a few words first.'); return; }
@@ -2178,7 +2250,7 @@
     if (!ma) return h + '<button class="btn" data-editact="new">Add an action</button></section>';
     if (liveActs().length > 1) h += '<div class="chips" aria-label="Choose an action">' + liveActs().map(function (a) { return '<button class="chip" data-support-action="' + a.id + '" aria-pressed="' + (a.id === ma.id) + '">' + esc(a.text) + '</button>'; }).join('') + '</div>';
     h += '<div class="support-context"><span class="eyebrow">' + (due ? 'In your plan today' : 'Next · ' + (next ? esc(relDay(next)) : 'adjust your schedule')) + '</span><b>' + esc(ma.text) + '</b></div>';
-    if (!k) return h + askStuEntry('support') + (whyLine() ? '<details class="ask"><summary>My reason</summary><p class="support-quote">“' + esc(whyLine()) + '”</p></details>' : '') + '<div class="support-grid"><button class="choice" data-struggle="start"><span aria-hidden="true"><svg class="next-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></span><b>Hard to start</b><small>Find a smaller first step</small></button><button class="choice" data-struggle="life"><span aria-hidden="true">⌁</span><b>Life got in the way</b><small>Change what needs changing</small></button><button class="choice" data-struggle="off"><span aria-hidden="true">↻</span><b>Coming back</b><small>Pick up from here</small></button><button class="choice" data-struggle="spark"><span aria-hidden="true">✦</span><b>Lost the spark</b><small>Reconnect or rethink</small></button></div><button class="link" data-go="wins">My past wins</button>' + humanSupport() + '</section>';
+    if (!k) return h + askStuEntry('support') + (whyLine() ? '<details class="ask"><summary>My reason</summary><p class="support-quote">“' + esc(whyLine()) + '”</p></details>' : '') + '<div class="support-grid"><button class="choice" data-struggle="start"><span aria-hidden="true"><svg class="next-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></span><b>I can’t get started</b><small>Find a smaller way in</small></button><button class="choice" data-struggle="life"><span aria-hidden="true">⌁</span><b>Life got busy</b><small>Change the plan to fit</small></button><button class="choice" data-struggle="off"><span aria-hidden="true">↻</span><b>I’m getting back on track</b><small>Pick up from here</small></button><button class="choice" data-struggle="spark"><span aria-hidden="true">✦</span><b>I’ve lost my motivation</b><small>Remember why, or rethink it</small></button></div><button class="link" data-go="wins">My past wins</button>' + humanSupport() + '</section>';
     if (whyLine()) h += '<div class="purpose-card"><span class="eyebrow">Your reason</span><p>“' + esc(whyLine()) + '”</p></div>';
     if (k === 'start' || k === 'off') h += '<div class="small-step"><span class="eyebrow">A smaller way in</span><h2>' + esc(ma.small || 'What is the smallest useful start?') + '</h2></div>';
     var prior = (extra().worked || []).filter(function (w) { return (!w.action || w.action === ma.id) && (!w.k || w.k === k); }).slice(-1)[0];
@@ -2188,8 +2260,8 @@
     if (prior) h += '<div class="card soft"><span class="eyebrow">You saved this last time</span><span>' + esc(prior.a) + '</span></div>';
     h += stuStruggleHTML(ma, k);
     h += '<div class="field"><label class="label" for="worked">' + (k === 'life' ? 'What would make the next one easier?' : k === 'spark' ? 'What would make this worth doing again?' : 'What would help you start?') + '</label><textarea id="worked" rows="2" placeholder="Optional. Keep a useful thought."></textarea></div><button class="btn outline" data-act="saveworked">Keep this thought</button>';
-    if (due && !counted(ma.entries[todayStr()])) h += '<button class="btn" data-log="full" data-a="' + ma.id + '" data-from="slipped">' + checkIcon('#FFFFFF') + ' Done</button>';
-    if (due && ma.small && !counted(ma.entries[todayStr()])) h += '<button class="btn" data-log="small" data-a="' + ma.id + '" data-from="slipped">' + checkIcon('#FFFFFF') + ' Smaller version done</button>';
+    if (due && !counted(ma.entries[todayStr()])) h += '<button class="btn" data-log="full" data-a="' + ma.id + '" data-from="slipped">' + checkIcon('#FFFFFF') + ' I did it today</button>';
+    if (due && ma.small && !counted(ma.entries[todayStr()])) h += '<button class="btn" data-log="small" data-a="' + ma.id + '" data-from="slipped">' + checkIcon('#FFFFFF') + ' I did the smaller version</button>';
     h += '<div class="support-tools"><button class="chip" data-editact="' + ma.id + '">Adjust this action <svg class="next-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></button><button class="chip" data-go="plan">Review my direction <svg class="next-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></button></div><p class="hint">' + (due ? 'Your plan can flex with your day.' : next ? 'Your next planned opportunity is ' + esc(relDay(next)) + '.' : 'Choose a schedule that fits now.') + '</p>' + humanSupport() + '<button class="link" data-struggle-back="1">Back to support</button></section>';
     return h;
   }
@@ -2305,18 +2377,20 @@
   }
 
   // ── Stu (AI) ──────────────────────────────────────────────────────────────
-  // Every AI reply speaks as "Stu", always with an AI tag, using only the person's own plan and words (letsgo-stu Edge Function).
+  // Every AI reply speaks as "Buddy", the app's AI coach and assistant, always with an AI tag (Stu, 16 Dec 2026; was Stu (AI)).
+  // Buddy is never Stuart: the real person is "Coach Stu", reached by booking a call. Server: letsgo-buddy Edge Function.
   // Five quiet moments: a tweak after a note, help on "I'm struggling", a weekly look back on Progress, a first draft at the look back,
-  // and sharpening a vague first step in setup (via the answer check). Plus "Ask Stu (AI)": short chats, 6 messages each, 10 a day.
+  // and sharpening a vague first step in setup (via the answer check). Plus "Ask Buddy": short chats, 6 messages each, 10 a day.
   // Nothing here ever changes the plan without a tap. If the AI is slow, offline or out of allowance, the app works exactly as before.
   ui.stu = { busy: {}, chat: [], chatBusy: false, chatEnded: false, left: null, crisis: false, help: {} };
   BACK.askstu = function () { return ui.stuFrom || 'tracker'; };
-  var AI_TAG = '<span class="aitag" title="An AI version of Stu, not Stu himself">AI</span>';
+  var AI_TAG = '<span class="aitag" title="Buddy is an AI coach, not a person">AI</span>';
+  var BUDDY_IMG = 'buddy.svg';
   // A last guard on Stu's rules: drop any sentence that says it can wait or suggests skipping (a smaller version is still showing up).
   function tidyStu(t) { var parts = String(t || '').split(/(?<=[.?])\s+/), kept = parts.filter(function (x) { return !/\b(can|could|will) wait\b|\bskip(ping)?\b|\bmiss(ed)?\b/i.test(x); }); return (kept.length ? kept : parts).join(' '); }
   function stuSays(text, more, cls) {
     text = tidyStu(text);
-    return '<div class="stuai' + (cls ? ' ' + cls : '') + '"><img src="stuart.jpg" alt="" width="36" height="36"><div class="stuai-body"><div class="stuai-name">Stu ' + AI_TAG + '</div><p>' + esc(text) + '</p>' + (more || '') + '</div></div>';
+    return '<div class="stuai' + (cls ? ' ' + cls : '') + '"><img src="' + BUDDY_IMG + '" alt="" width="36" height="36"><div class="stuai-body"><div class="stuai-name">Buddy ' + AI_TAG + '</div><p>' + esc(text) + '</p>' + (more || '') + '</div></div>';
   }
   function stuCtx(a) {
     var h = S.habit || {}, ex = h.extra || {};
@@ -2333,16 +2407,18 @@
     if (!sb || !sb.functions || navigator.onLine === false) return null;
     try {
       if (!(await ensureGuest())) return null;
-      var call = sb.functions.invoke('letsgo-stu', { body: Object.assign({ kind: kind, context: context }, extraBody || {}) });
+      var call = sb.functions.invoke('letsgo-buddy', { body: Object.assign({ kind: kind, context: context }, extraBody || {}) });
       var r = await Promise.race([call, new Promise(function (ok) { setTimeout(function () { ok({ error: { timeout: true } }); }, 20000); })]);
       if (!r || r.error) { var st = r && r.error && r.error.context && r.error.context.status; return { error: st === 429 ? 'limit' : st === 503 ? 'unavailable' : 'failed' }; }
       return r.data || null;
     } catch (e) { return null; }
   }
-  // Anything sensitive gets fixed words, never AI-written ones (Stu, 10 Nov 2026). Let's Go! is a habit coach, not therapy or a crisis service.
-  var BEYOND = 'Sorry, that’s beyond what I can help with here.';
+  // On the rare clear signals (something well beyond coaching, or a risk of harm) the app shows these fixed, warm words, never AI-written ones.
+  // Gentle, no labels, and a way to talk to the real Coach Stu (Stu, 16 Dec 2026). Let's Go! is a habit coach, not therapy or a crisis service.
+  var BEYOND = 'Thank you for telling me. This feels like it deserves more than I can give you here, and you deserve the right support with it.';
   function safeHTML(crisis) {
-    return '<div class="crisiscard" role="status"><p>' + BEYOND + '</p>' + (crisis ? '<p>If you’re not safe right now, you can find free, confidential help in your country at <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a>.</p>' : '') + '</div>';
+    return '<div class="crisiscard" role="status"><p>' + BEYOND + '</p><p>If you’d like to talk it through with a real person, you can book a call with Coach Stu.</p>' +
+      '<button class="btn outline" data-act="booster">Book a call with Coach Stu</button>' + (crisis ? '<p>If you’re not safe right now, you can find free, confidential help in your country at <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a>.</p>' : '') + '</div>';
   }
   function crisisCard() { return safeHTML(true); }
   function careCard() { return safeHTML(true); }
@@ -2382,8 +2458,8 @@
       var done = counted(a.entries[todayStr()]);
       return '<div class="stuhelp">' + stuSays(got.line, '<div class="stuai-change">Today: “' + esc(got.today) + '”</div>' + (done ? '' : '<div class="stuai-btns"><button class="btn" data-stu="didsmall" data-a="' + a.id + '" data-k="' + k + '">I did this</button></div>')) + '</div>';
     }
-    return '<div class="field stuask"><label class="label" for="stuwhat">Tell Stu what’s going on ' + AI_TAG + '</label><textarea id="stuwhat" rows="2" placeholder="A few words is plenty">' + esc(ui.stu.what || '') + '</textarea>' +
-      '<button class="btn outline" data-stu="help" data-a="' + a.id + '" data-k="' + k + '"' + (ui.stu.busy.help ? ' disabled' : '') + '>' + (ui.stu.busy.help ? 'Stu’s thinking…' : 'Ask Stu') + '</button>' + (ui.stu.helpErr ? '<span class="hint">' + esc(ui.stu.helpErr) + '</span>' : '') + '</div>';
+    return '<div class="field stuask"><label class="label" for="stuwhat">Tell Buddy what’s going on ' + AI_TAG + '</label><textarea id="stuwhat" rows="2" placeholder="A few words is plenty">' + esc(ui.stu.what || '') + '</textarea>' +
+      '<button class="btn outline" data-stu="help" data-a="' + a.id + '" data-k="' + k + '"' + (ui.stu.busy.help ? ' disabled' : '') + '>' + (ui.stu.busy.help ? 'Buddy’s thinking…' : 'Ask Buddy') + '</button>' + (ui.stu.helpErr ? '<span class="hint">' + esc(ui.stu.helpErr) + '</span>' : '') + '</div>';
   }
   async function stuHelp(a, k) {
     var el = document.getElementById('stuwhat'), text = el ? el.value.trim() : ''; ui.stu.what = text;
@@ -2391,7 +2467,7 @@
     ui.stu.busy.help = true; ui.stu.helpErr = ''; render();
     var r = await askStu('struggle', Object.assign(stuCtx(a), { situation: k, text: text }));
     ui.stu.busy.help = false;
-    if (!r || r.error) ui.stu.helpErr = r && r.error === 'limit' ? 'Stu’s had a lot of questions today. Try the smaller version below.' : 'Stu can’t reply just now. The smaller version below still counts.';
+    if (!r || r.error) ui.stu.helpErr = r && r.error === 'limit' ? 'Buddy’s had a lot of questions today. Try the smaller version below.' : 'Buddy can’t reply just now. The smaller version below still counts.';
     else { ui.stu.help[a.id + '|' + k] = r.blocked || r.at_risk ? { blocked: r.at_risk ? 'crisis' : r.blocked } : { line: r.line, today: r.today }; stat('stu', r.blocked ? 'struggle-' + r.blocked : 'struggle'); }
     if (S.screen === 'slipped') render();
   }
@@ -2424,32 +2500,39 @@
   // 4. The look back: a first draft of "What did you notice?" from their own notes, for them to edit.
   function stuReflectBtn() {
     if (!S.habit) return '';
-    return '<button class="chip studraft" data-stu="draft"' + (ui.stu.busy.draft ? ' disabled' : '') + '>' + (ui.stu.busy.draft ? 'Stu’s drafting…' : 'Draft it with Stu') + ' ' + AI_TAG + '</button>' + (ui.stu.draftBlocked ? safeHTML(ui.stu.draftBlocked === 'crisis') : '') + (ui.stu.draftErr ? '<span class="hint">' + esc(ui.stu.draftErr) + '</span>' : '');
+    return '<button class="chip studraft" data-stu="draft"' + (ui.stu.busy.draft ? ' disabled' : '') + '>' + (ui.stu.busy.draft ? 'Buddy’s drafting…' : 'Draft it with Buddy') + ' ' + AI_TAG + '</button>' + (ui.stu.draftBlocked ? safeHTML(ui.stu.draftBlocked === 'crisis') : '') + (ui.stu.draftErr ? '<span class="hint">' + esc(ui.stu.draftErr) + '</span>' : '');
   }
   async function stuDraft() {
     var st = stats(); ui.stu.busy.draft = true; ui.stu.draftErr = ''; render();
     var r = await askStu('reflect', Object.assign(stuCtx(), { counts: { full: st.full, small: st.small, comebacks: comebacks() }, notes: recentNotes(400) }));
     ui.stu.busy.draft = false;
     if (r && (r.blocked || r.at_risk)) { ui.stu.draftErr = ''; ui.stu.draftBlocked = r.at_risk ? 'crisis' : r.blocked; }
-    else if (!r || r.error || !r.draft) ui.stu.draftErr = 'Stu can’t draft this just now. A few words of your own is plenty.';
+    else if (!r || r.error || !r.draft) ui.stu.draftErr = 'Buddy can’t draft this just now. A few words of your own is plenty.';
     else { ui.reflect = ui.reflect || {}; ui.reflect.noticed = r.draft; stat('stu', 'reflect'); toast('Here’s a first draft. Make it yours.'); }
     if (S.screen === 'reflect') render();
   }
 
-  // 5. Ask Stu (AI): short conversations, grounded in their plan, with the safety screen on the server.
+  // 5. Ask Buddy: short conversations, grounded in their plan, with the safety screen on the server.
+  // The first time Today shows after setup, Buddy introduces itself in place of the entry button (Stu, 16 Dec 2026).
+  function buddyIntro() {
+    var verb = S.habit && S.habit.mode === 'less' ? 'cut back on' : 'build';
+    return '<div class="buddyhello">' + stuSays('Hey, I’m Buddy. I’m your AI coach and assistant, here to support you as you ' + verb + ' “' + habitName() + '”. Ask me about your plan, a tough day or getting going again, whenever you like.',
+      '<div class="stuai-btns"><button class="btn amber" data-stu="hello">Say hello</button><button class="link" data-stu="met">Got it</button></div>') + '</div>';
+  }
   function askStuEntry(where) {
-    return '<button class="askstu-entry" data-stu="open" data-from="' + where + '"><img src="stuart.jpg" alt="" width="32" height="32"><span><b>Ask Stu</b> ' + AI_TAG + '<small>Questions about your plan or a tough day</small></span></button>';
+    if (where === 'today' && S.habit && !S.buddyMet) return buddyIntro();
+    return '<button class="askstu-entry" data-stu="open" data-from="' + where + '"><img src="' + BUDDY_IMG + '" alt="" width="32" height="32"><span><b>Ask Buddy</b> ' + AI_TAG + '<small>Your AI coach for your plan or a tough day</small></span></button>';
   }
   screens.askstu = function () {
-    var c = ui.stu.chat, h = '<section class="screen askstu"><div class="askstu-head"><img src="stuart.jpg" alt="" width="48" height="48"><div><h1>Ask Stu ' + AI_TAG + '</h1><p class="hint">An AI version of Stu, here to help with your plan. Short chats, a few a day. For the real Stu, <button class="link inline" data-act="booster">book a call</button>.</p></div></div><div class="chatlog" aria-live="polite">';
-    if (!c.length) h += stuSays('What’s on your mind? Ask me anything about your plan, a tough day or getting going again.');
+    var c = ui.stu.chat, h = '<section class="screen askstu"><div class="askstu-head"><img src="' + BUDDY_IMG + '" alt="" width="48" height="48"><div><h1>Ask Buddy ' + AI_TAG + '</h1><p class="hint">Your AI coach for your plan, tough days and getting going again. Short chats, a few a day. Want a real person? <button class="link inline" data-act="booster">Book a call with Coach Stu</button></p></div></div><div class="chatlog" aria-live="polite">';
+    if (!c.length) h += stuSays('Hi, I’m Buddy. What’s on your mind? Ask me anything about your plan, a tough day or getting going again.');
     c.forEach(function (m) {
       if (m.role === 'user') h += '<div class="chatme"><p>' + esc(m.text) + '</p></div>';
       else if (m.crisis) h += safeHTML(true);
       else if (m.blocked) h += safeHTML(false);
       else h += stuSays(m.text, m.takeaway && !m.saved ? '<div class="stuai-btns"><button class="chip" data-stu="keep" data-i="' + c.indexOf(m) + '">Save to my list: “' + esc(m.takeaway) + '”</button></div>' : (m.saved ? '<span class="hint">Saved to your list.</span>' : ''));
     });
-    if (ui.stu.chatBusy) h += '<div class="stuai typing"><img src="stuart.jpg" alt="" width="36" height="36"><div class="stuai-body"><div class="stuai-name">Stu ' + AI_TAG + '</div><p>…</p></div></div>';
+    if (ui.stu.chatBusy) h += '<div class="stuai typing"><img src="' + BUDDY_IMG + '" alt="" width="36" height="36"><div class="stuai-body"><div class="stuai-name">Buddy ' + AI_TAG + '</div><p>…</p></div></div>';
     h += '</div>';
     if (ui.stu.crisis) return h + '</section>';
     if (ui.stu.chatEnded) return h + '<div class="card soft"><span>That’s this chat done. Come back tomorrow, or start a fresh one later.</span><button class="link" data-stu="newchat">Start a fresh chat</button></div></section>';
@@ -2488,6 +2571,7 @@
     if (k === 'draft') return void stuDraft();
     if (k === 'open') { ui.stuFrom = b.dataset.from === 'support' ? 'slipped' : 'tracker'; if (ui.stu.crisis || ui.stu.chatEnded) { /* keep what's on screen */ } stat('stu', 'chat-open'); return go('askstu'); }
     if (k === 'send') return void stuSend();
+    if (k === 'met' || k === 'hello') { S.buddyMet = nowISO(); save(false); stat('stu', 'buddy-' + k); if (k === 'hello') { ui.stuFrom = 'tracker'; return go('askstu'); } return render(); }
     if (k === 'newchat') { ui.stu.chat = []; ui.stu.chatEnded = false; return render(); }
     if (k === 'keep') { var m = ui.stu.chat[+b.dataset.i]; if (m && m.takeaway && !m.saved) { addTask(m.takeaway); m.saved = true; save(); toast('Added to your list.'); stat('stu', 'chat-keep'); } return render(); }
   });
@@ -2512,7 +2596,7 @@
   };
   function chkGated(b) {
     var d = b.dataset;
-    return d.stepNext != null || ['shape', 'whydone', 'minedone', 'ownstart', 'coresave', 'actsave', 'focusdone', 'goalsave', 'readydone'].indexOf(d.act) >= 0 || ['next', 'themeown', 'own'].indexOf(d.find) >= 0;
+    return d.stepNext != null || ['shape', 'whydone', 'minedone', 'ownstart', 'coresave', 'actsave', 'focusdone', 'goalsave', 'readydone'].indexOf(d.act) >= 0; // Not on Help me choose (Stu, 17 Nov 2026): the ideas step already reads their words.
   }
   function chkQuestion(t) {
     var l = t.id && view.querySelector('label[for="' + t.id + '"]'), q = l ? l.textContent.trim() : '', h = view.querySelector('h1'), ht = h ? h.textContent.trim() : '';
@@ -2525,6 +2609,8 @@
     });
   }
   function chkKey(t) { return t.id + '|' + t.value.trim(); }
+  // A "small fix" is only worth showing when a word actually changed, not just case, spacing, quotes or a full stop.
+  function chkNorm(v) { return String(v || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[.,!?;:"']+/g, '').replace(/\s+/g, ' ').trim(); }
   function chkClear() { view.querySelectorAll('.chkcard').forEach(function (c) { c.remove(); }); }
   function chkCard(t, html) {
     var c = document.createElement('div'); c.className = 'chkcard'; c.setAttribute('role', 'status'); c.dataset.for = t.id; c.innerHTML = html;
@@ -2541,7 +2627,7 @@
     try {
       if (await ensureGuest()) {
         var call = sb.functions.invoke('letsgo-check', { body: { context: ctx, items: items } });
-        var r = await Promise.race([call, new Promise(function (ok) { setTimeout(function () { ok(null); }, 6000); })]);
+        var r = await Promise.race([call, new Promise(function (ok) { setTimeout(function () { ok(null); }, 4000); })]); // never hold anyone up for long (note 31)
         if (r && !r.error && r.data) res = r.data;
       }
     } catch (e) { res = null; }
@@ -2556,18 +2642,21 @@
       var cc = chkCard(fields[0], safeHTML(true) + '<div class="chkbtns"><button class="btn outline" data-chk="go">Carry on</button></div>');
       cc.classList.add('care'); return;
     }
-    var shown = 0;
+    var shown = 0, fixed = 0;
     (res.results || []).forEach(function (x) {
       var t = document.getElementById(x.id); if (!t || fields.indexOf(t) < 0) return;
       if (x.fits === false && x.note) {
         shown++; chkCard(t, '<p>' + esc(x.note) + '</p><div class="chkbtns"><button class="btn outline" data-chk="again" data-f="' + esc(t.id) + '">Have another go</button><button class="linkbtn" data-chk="go">Keep it and carry on</button></div>');
-      } else if (x.sharpen && x.sharpen.options && x.sharpen.options.length) {
-        shown++; chkCard(t, '<div class="stuai-name"><img src="stuart.jpg" alt="" width="24" height="24"> Stu ' + AI_TAG + '</div><p>' + esc(x.sharpen.question) + '</p><div class="chips">' + x.sharpen.options.map(function (o) { return '<button class="chip" data-chk="pick" data-v="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') + '</div><div class="chkbtns"><button class="linkbtn" data-chk="keep">Keep mine</button></div>').classList.add('sharpen');
-      } else if (x.corrected && x.corrected.trim() !== t.value.trim()) {
-        shown++; var c = chkCard(t, '<p>Small fix? “' + esc(x.corrected) + '”</p><div class="chkbtns"><button class="btn outline" data-chk="use" data-f="' + esc(t.id) + '">Use this</button><button class="linkbtn" data-chk="keep">Keep mine</button></div>');
-        c.dataset.fix = x.corrected;
+      } else if (x.sharpen && x.sharpen.options && x.sharpen.options.length && S.screen === 'say') {
+        shown++; chkCard(t, '<div class="stuai-name"><img src="' + BUDDY_IMG + '" alt="" width="24" height="24"> Buddy ' + AI_TAG + '</div><p>' + esc(x.sharpen.question) + '</p><div class="chips">' + x.sharpen.options.map(function (o) { return '<button class="chip" data-chk="pick" data-v="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') + '</div>' +
+          '<div class="chkown"><textarea id="chkown" rows="1" placeholder="Or write your own…" aria-label="Write your own first step"></textarea>' + micButton() + '<button class="btn" data-chk="own">Use mine</button></div>' +
+          '<div class="chkbtns"><button class="btn amber" data-chk="go">Give me more ideas</button><button class="linkbtn" data-chk="keep">Keep what I wrote</button></div>').classList.add('sharpen');
+      } else if (x.corrected && chkNorm(x.corrected) !== chkNorm(t.value)) {
+        // Spelling slips are fixed quietly, with no card (Stu, 18 Nov 2026). The server only ever changes spelling, never words.
+        t.value = x.corrected; t.dispatchEvent(new Event('input', { bubbles: true })); fixed++;
       }
     });
+    if (fixed) toast(fixed === 1 ? 'Tidied a spelling slip.' : 'Tidied some spelling slips.');
     stat('check', shown ? 'flagged:' + shown : 'ok');
     if (!shown) return chkContinue(b);
     var first = view.querySelector('.chkcard'); if (first && first.scrollIntoView) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -2580,6 +2669,7 @@
       stat('check', how);
       if (how === 'use' && t) { t.value = card.dataset.fix; chk.seen[chkKey(t)] = 1; t.dispatchEvent(new Event('input', { bubbles: true })); grow(t); }
       if (how === 'again' && t) { t.focus(); t.select && t.select(); }
+      if (how === 'own') { var ow = document.getElementById('chkown'), ov = ow ? ow.value.trim() : ''; if (!ov) { if (ow) ow.focus(); return; } if (t) { t.value = ov; chk.seen[chkKey(t)] = 1; t.dispatchEvent(new Event('input', { bubbles: true })); grow(t); } }
       if (how === 'pick' && t) { t.value = c.dataset.v; chk.seen[chkKey(t)] = 1; t.dispatchEvent(new Event('input', { bubbles: true })); grow(t); }
       if (card) card.remove();
       if (how === 'go') { chkClear(); if (nb) chkContinue(nb); }
@@ -2603,6 +2693,7 @@
     if (t.dataset.goalbind && S.goalDraft && S.habit && S.goalDraft.habitId === S.habit.id) { S.goalDraft[t.dataset.goalbind] = t.value; save(false); }
     if (t.id === 'walkplan') ui.walkPlan = t.value;
     if (t.dataset.corebind && S.setupDraft && S.habit && S.setupDraft.habitId === S.habit.id) { S.setupDraft[t.dataset.corebind] = t.value; save(false); var cb = view.querySelector('[data-act="coresave"]'); if (cb) cb.disabled = !String(S.setupDraft[S.setupDraft.kind === 'why' ? 'reason' : 'returnPlan'] || '').trim(); }
+    if (t.id === 'ownact') { S.draft.ownAct = t.value; save(false); var hn = view.querySelector('[data-act="hearingnext"]'); if (hn) hn.disabled = !(t.value.trim() || S.draft.pick != null); }
     if (t.id === 'sayans') { S.draft.say = t.value; save(false); var sb2 = view.querySelector('[data-act="shape"]'); if (sb2) sb2.disabled = !t.value.trim(); }
     if (t.dataset.bind) {
       S.draft[t.dataset.bind] = t.value; save(false);
@@ -2657,7 +2748,12 @@
     if (d.calgoogle) { calRead(); var ga = actById(d.calgoogle); try { window.open(googleCalURL(ga), '_blank', 'noopener'); } catch (e2) {} stat('calendar', 'google'); return; }
     if (d.reduceidea) { S.draft.reduce = d.reduceidea; save(false); return render(); }
     if (d.supportAction) { ui.supportAct = d.supportAction; return render(); }
-    if (d.struggle) { ui.struggle = d.struggle; return render(); }
+    if (d.reasonchip && S.setupDraft) {
+      var sd = S.setupDraft, cur = String(sd.reason || '').trim();
+      if (cur.toLowerCase().indexOf(d.reasonchip.toLowerCase()) < 0) sd.reason = cur ? cur.replace(/[.,;\s]+$/, '') + '. ' + d.reasonchip + '.' : d.reasonchip + '.';
+      save(false); var y = window.scrollY; render(); window.scrollTo(0, y); return;
+    }
+    if (d.struggle) { ui.struggle = d.struggle; try { history.pushState({ lg: 1 }, ''); ui.depth = (ui.depth || 0) + 1; } catch (e) {} return render(); }
     if (d.find) return findAct(d.find, b);
     if (d.winout) return addWin(d.winout);
     if (d.win) return openWin(d.win);
@@ -2669,7 +2765,14 @@
     if (d.sayex) { var st0 = document.getElementById('sayans'); st0.value = (st0.value.trim() ? st0.value.trim() + '. ' : (S.draft.mode === 'less' ? 'I’d like to stop ' : 'I’d like to ')) + d.sayex; st0.dispatchEvent(new Event('input', { bubbles: true })); grow(st0); return; }
     if (d.focus != null && S.screen === 'hearing') return pickFocus(+d.focus);
     if (d.coachans) { var dq = S.draft, q0 = (dq.coachQs || [])[0]; dq.coachAnswers = (dq.coachAnswers || []).concat([{ q: q0 ? q0.q : '', a: d.coachans }]); dq.coachQs = []; save(false); return void coachActions(); }
-    if (d.act1 != null) { if (d.act1 === 'own') { S.draft.pick = -1; S.draft.what = ''; S.draft.dimmer = ''; save(false); if (S.draft.quickSetup) return go('often'); return askNameThen(S.draft.whyDone ? 'what' : 'feel'); } S.draft.pick = +d.act1; save(false); return render(); }
+    if (d.act1 != null) { if (d.act1 === 'own') { S.draft.pick = -1; S.draft.what = ''; S.draft.dimmer = ''; save(false); if (S.draft.quickSetup) return go('often'); return askNameThen(S.draft.whyDone ? 'what' : 'feel'); } var dd = S.draft, i1 = +d.act1;
+      if (dd.pick === i1) { dd.pick = dd.pick2 != null ? dd.pick2 : null; dd.pick2 = null; }
+      else if (dd.pick2 === i1) dd.pick2 = null;
+      else if (dd.pick == null || dd.pick < 0) dd.pick = i1;
+      else dd.pick2 = i1;
+      save(false); var ys = window.scrollY; render(); window.scrollTo(0, ys); return; }
+    if (d.mic && b.closest('.chkown')) return toggleMic(b, document.getElementById('chkown'), function () {});
+    if (d.mic && b.closest('.pickcard.own')) { var oa = document.getElementById('ownact'); return toggleMic(b, oa, function () { S.draft.ownAct = oa.value; save(false); var hn2 = view.querySelector('[data-act="hearingnext"]'); if (hn2) hn2.disabled = !(oa.value.trim() || S.draft.pick != null); }); }
     if (d.mic) { if (S.screen === 'say') { var sa = document.getElementById('sayans'); return toggleMic(b, sa, function () { S.draft.say = sa.value; save(false); var sb3 = view.querySelector('[data-act="shape"]'); if (sb3) sb3.disabled = !sa.value.trim(); }); } if (S.screen === 'walk') { var wpt = document.getElementById('walkplan'); return toggleMic(b, wpt, function () { ui.walkPlan = wpt.value; }); } if (S.screen === 'mine') { var mt = document.getElementById('mine'); return toggleMic(b, mt, function () { S.draft.mine = mt.value; save(false); var mb = view.querySelector('[data-act="minedone"]'); if (mb) mb.disabled = !mt.value.trim(); }); } return toggleMic(b); }
     if (d.horizon) { findSave(); S.find.horizon = d.horizon; save(false); return render(); }
     if (d.struggleBack) { ui.struggle = null; return render(); }
@@ -2683,7 +2786,7 @@
     if (d.taskfor) { ui.taskLoose = d.taskfor === 'loose'; var keep = view.querySelector('[data-newtask]'), kv = keep ? keep.value : ''; render(); var nk = view.querySelector('[data-newtask]'); if (nk) { nk.value = kv; nk.focus({ preventScroll: true }); } return; }
     if (d.addtask) return addFromField(d.addtask);
     if (d.helpertask) { addTask(d.helpertask, false); toast('Added to your list.'); return render(); }
-    if (d.golist) { go('plan'); return setTimeout(function () { var l = document.getElementById('yourlist'); if (l) l.scrollIntoView({ block: 'start' }); }, 60); }
+    if (d.golist) { go('plan'); return setTimeout(function () { var l = document.getElementById('yourlist'); if (l) { var dt = l.closest('details'); if (dt) dt.open = true; l.scrollIntoView({ block: 'start' }); } }, 60); }
     if (d.mark) { S.settings.mark = d.mark; save(); return render(); }
     if (d.finishItem) return finishItemOpen(d.finishItem);
     if (d.stepNext) { if (!stepValid(d.stepNext)) return; if (ui.finishing) return finishItemSave(d.stepNext); var nx = nextStep(d.stepNext); if (nx) return go(nx); return finishSetup(); }
@@ -2717,7 +2820,7 @@
       case 'ideas': ui.ideasOpen = true; return render();
       case 'closeideas': if (e.target.closest('[data-stop]') && !b.matches('button')) return; ui.ideasOpen = false; return render();
       case 'finishlater': S.finishLater = todayStr(); save(false); toast('It’ll be here tomorrow.'); return render();
-      case 'startplan': S.draft = fresh().draft; S.draft.quickSetup = true; S.draft.mode = b.dataset.mode || 'more'; save(false); return go('say');
+      case 'startplan': if (S.draft && S.draft.quickSetup && S.draft.mode === (b.dataset.mode || 'more') && (S.draft.say || '').trim()) return go('say'); S.draft = fresh().draft; S.draft.quickSetup = true; S.draft.mode = b.dataset.mode || 'more'; save(false); return go('say');
       case 'corewhy': return openCore('why');
       case 'corereturn': return openCore('return');
       case 'coresave': return saveCore();
@@ -2768,7 +2871,7 @@
         var wd = walkDay(), wp = ((document.getElementById('walkplan') || {}).value || '').trim().slice(0, 300);
         walks()[wd] = { at: new Date().toISOString(), plan: wp }; ui.walkPlan = null; save();
         stat('walk', wp ? 'plan' : 'done');
-        toast(wd > todayStr() ? 'Walked through. Tomorrow’s ready.' : 'Walked through. Now go and do it.'); return go('tracker');
+        toast(wd > todayStr() ? 'Done. Tomorrow’s ready.' : 'Done. Now go and do it.'); return go('tracker');
       }
       case 'minedone': stopMic(); if (!(S.draft.mine || '').trim()) return; S.draft.mine = S.draft.mine.trim(); save(false); return go('what');
       case 'testerreset': return confirmSheet('Start again from scratch?', 'Everything on this phone and in your account goes, so you start as a new person.', 'Start again', testerReset);
@@ -2779,7 +2882,7 @@
       case 'fb3skip': S.fb.day3 = true; save(); return render();
       case 'installno': S.installDismissed = true; save(); return render();
       case 'install': ui.installFrom = null; return go('install');
-      case 'readydone': if (!isStandalone() && !S.installShown) { S.installShown = true; save(false); ui.installFrom = 'tracker'; return go('install'); } return go('tracker');
+      case 'readydone': if (!S.finishSetupStart && !isStandalone() && !S.installShown) { S.installShown = true; save(false); ui.installFrom = 'tracker'; return go('install'); } return go('tracker');
       case 'installdone': ui.installFrom = null; S.installDismissed = true; save(false); return go('tracker');
       case 'copylink': try { navigator.clipboard.writeText(APPLINK); toast('Link copied. Open it on your phone.'); } catch (e) { toast(APPLINK); } return;
       case 'doinstall': if (deferredInstall) { var dp = deferredInstall; dp.prompt(); (dp.userChoice || Promise.resolve({})).then(function (c) { if (c && c.outcome === 'accepted') { deferredInstall = null; render(); } }); } return;
@@ -2798,7 +2901,13 @@
       case 'nudgeno': var pa = S.pushAsk || { n: 0 }; S.pushAsk = { n: (pa.n || 0) + 1, at: todayStr() }; save(false); stat('nudgeask', 'not now'); return render();
       case 'stuok': S.stuSeen = S.stuSeen || {}; S.stuSeen[todayStr()] = true; save(false); return render();
       case 'stucheck': return void sendMilestone(b.dataset.v);
-      case 'tlrmember': S.settings.tlrMember = b.dataset.v === 'yes'; save(); stat('support', 'member:' + b.dataset.v); return render();
+      case 'tlrmember': S.settings.tlrMember = b.dataset.v === 'yes'; ui.supportOpen = true; save(); stat('support', 'member:' + b.dataset.v); render();
+        // render() jumps to the top, which hid the options they'd just opened (Stu, 18 Dec 2026): bring them back into view.
+        var sc = view.querySelector('.human-support .supportcard') || view.querySelector('.supportcard');
+        if (sc) { var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; sc.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' }); }
+        return;
+      case 'tlrjoin': return openLink(SUPPORT.tlrJoin, 'tlr-join');
+      case 'tlrinfo': return openLink(SUPPORT.tlrInfo, 'tlr-info');
       case 'booster': return openLink(S.settings.tlrMember ? SUPPORT.boosterMember : SUPPORT.boosterStandard, S.settings.tlrMember ? 'booster-member' : 'booster');
       case 'tlrbridge': return tlrBridge();
       case 'tlrtoggle': S.settings.tlrMember = !S.settings.tlrMember; save(); return render();
@@ -2897,7 +3006,9 @@
     var dr = S.draft, start = todayStr(), less = dr.mode === 'less';
     var rule = dr.sched || { type: 'days', days: [0, 1, 2, 3, 4, 5, 6] };
     var act = { id: uuid(), text: dr.what.trim(), small: (dr.dimmer || '').trim(), up: (dr.upVersion || '').trim(), cue: (dr.anchor || '').trim(), schedules: [Object.assign({ from: start }, rule)], sort: 0, from: start, entries: {}, extra: dr.coachWhy ? { why: dr.coachWhy } : {}, createdAt: nowISO() };
-    var later = (dr.laterActs || []).map(function (x) { return { kind: 'action', text: x.text, small: x.small || '', up: x.up || '', schedule: x.schedule || null }; })
+    var acts2 = [act], sec = dr.second && (dr.second.text || '').trim() && dr.second.text.trim() !== act.text ? dr.second : null;
+    if (sec) acts2.push({ id: uuid(), text: sec.text.trim(), small: (sec.small || '').trim(), up: (sec.up || '').trim(), cue: (sec.cue || '').trim(), schedules: [Object.assign({ from: start }, sec.schedule || rule)], sort: 1, from: start, entries: {}, extra: {}, createdAt: nowISO() });
+    var later = (dr.laterActs || []).filter(function (x) { return !sec || x.text !== sec.text; }).map(function (x) { return { kind: 'action', text: x.text, small: x.small || '', up: x.up || '', schedule: x.schedule || null }; })
       .concat((dr.later || []).map(function (t) { return { kind: 'focus', title: t }; }));
     var title = less ? (dr.reduce || dr.focusTitle || '').trim() : (dr.focusTitle || dr.what || '').trim();
     var ex = Object.assign({ hard: { start: (dr.hardStart || '').trim(), off: (dr.hardOff || '').trim(), spark: (dr.hardSpark || '').trim() } }, dr.found ? { found: dr.found } : {}, dr.barriers && dr.barriers.length ? { barriers: dr.barriers.slice() } : {},
@@ -2906,7 +3017,7 @@
     if (dr.discovery) ex.discovery = dr.discovery;
     ex.intention = (dr.say || dr.focusTitle || dr.reduce || dr.found || dr.what || '').trim(); ex.coreSetupVersion = 1;
     S.habit = { id: uuid(), mode: less ? 'less' : 'more', title: title, towards: (dr.ownFeel || '').trim(), matters: (dr.matters || '').trim(), deeper: (dr.deeper || '').trim(), sign: (dr.sign || '').trim(), feel: dr.feel.slice(), gives: dr.gives.concat((dr.driveOwn || '').trim() ? [dr.driveOwn.trim()] : []),
-      length: dr.length || 30, start: start, status: 'active', pauses: [], finishedOn: null, later: later, extra: ex, createdAt: nowISO(), u: nowISO(), actions: [act] };
+      length: dr.length || 30, start: start, status: 'active', pauses: [], finishedOn: null, later: later, extra: ex, createdAt: nowISO(), u: nowISO(), actions: acts2 };
     keepGoal();
     S.later = false; S.fb = {}; S.catchup = []; S.stuSeen = {};
     if (S.carryTasks && S.carryTasks.length) { S.habit.tasks = S.carryTasks; } S.carryTasks = null; // unfinished to-dos come with you to the next plan
@@ -2978,7 +3089,7 @@
     touchF(); save(); ui.edit = null; go('plan');
   }
   // The end of setup: a proper moment, then their plan (peak-end rule).
-  function finishMoment() { S.finishSetupStart = todayStr(); save(false); go('tracker'); toast('Your plan is ready.'); }
+  function finishMoment() { S.finishSetupStart = todayStr(); save(false); go('ready'); }
 
   // ── Your data: download and delete ────────────────────────────────────────
   function exportData() {
@@ -3014,7 +3125,7 @@
     boosterStandard: 'https://buy.stripe.com/7sY7sLan22Ve6BwdTjebu07', // £75, standard price
     priceMember: '£45', priceStandard: '£75',
     tlrJoin: 'https://buy.stripe.com/4gMdR966MgM41hcdTjebu00', // The Living Room payment page
-    tlrInfo: 'https://www.motivate-coaching.com/thelivingroom',  // The Living Room landing page
+    tlrInfo: 'https://www.the-living-room.com',  // The Living Room landing page (Stu, 17 Nov 2026)
     tlrPrice: '£99 a month'
   };
   function supportLive() { return !!(SUPPORT.boosterMember || SUPPORT.boosterStandard || SUPPORT.tlrJoin); }
@@ -3024,9 +3135,10 @@
     if (m === undefined || m === null) {
       return h + '<span>Are you part of The Living Room?</span><div class="row" style="gap:10px;justify-content:flex-start"><button class="chip" data-act="tlrmember" data-v="yes">Yes</button><button class="chip" data-act="tlrmember" data-v="no">Not yet</button></div></div>';
     }
-    h += '<button class="choice" data-act="booster"><b>Book a 30-minute booster call with Stu</b><small>Get back on track, one to one. ' + esc(m ? SUPPORT.priceMember + ' for members' : SUPPORT.priceStandard) + '</small></button>';
+    // Each option opens to say what it is before anyone pays (Stu, 17 Nov 2026).
+    h += '<details class="ask supportopt"><summary><b>A 30-minute booster call with Stu</b><small>' + esc(m ? SUPPORT.priceMember + ' for members' : SUPPORT.priceStandard) + '</small></summary><p>A one-to-one video call with Stuart Fairbairns PCC, the real Stu. Talk through what’s getting in the way, and leave with a clear next step that fits your life. You pay first, then pick a time that suits you.</p><button class="btn amber" data-act="booster">Book my call</button></details>';
     // Join only shows once its payment link exists (Stuart always sees it, to check it).
-    if (!m && (SUPPORT.tlrJoin || isTester())) h += '<button class="choice" data-act="tlrbridge"><b>Join The Living Room</b><small>Ongoing support from Stu and people doing the same work.</small></button>';
+    if (!m && (SUPPORT.tlrJoin || isTester())) h += '<details class="ask supportopt"><summary><b>Join The Living Room (TLR)</b><small>' + esc(SUPPORT.tlrPrice) + '</small></summary><p>Stu’s group coaching membership. Each theme brings practical tools, and live group sessions twice a week with Stu and people doing the same work. Ongoing support, not just a one-off.</p><button class="btn amber" data-act="tlrjoin">Join now</button><button class="link center" data-act="tlrinfo">Find out more first</button></details>';
     if (!supportLive()) h += '<span class="hint">Only you can see this until the links are added.</span>';
     return h + '</div>';
   }
@@ -3138,14 +3250,50 @@
     return Object.assign({}, x, { text: text, cue: cue });
   }
   function hearingNext() {
-    var d = S.draft, x = (d.acts || [])[d.pick];
+    var d = S.draft, own = (d.ownAct || '').trim();
+    // Their own words come first; a picked card then becomes the second action. Otherwise first pick, then second pick.
+    var picks = [d.pick, d.pick2].filter(function (i) { return i != null && i >= 0 && (d.acts || [])[i]; });
+    var sec = own ? picks[0] : picks[1];
+    d.second = sec != null ? (function (y) { y = tidyAction(y, d.say); return { text: y.text, small: y.small || '', up: y.up || '', cue: y.cue || '', schedule: y.schedule || null }; })(d.acts[sec]) : null;
+    if (own) {
+      if (d.pickedFrom !== 'own:' + own) { d.pickedFrom = 'own:' + own; d.what = own; d.sched = null; d.fromCoach = false; }
+      d.laterActs = (d.acts || []).filter(function (y, j) { return j !== sec; }).map(function (y) { return { text: y.text, small: y.small, up: y.up, schedule: y.schedule }; });
+      save(false); if (d.quickSetup) return go('often'); return askNameThen(d.whyDone ? 'what' : 'feel');
+    }
+    var x = (d.acts || [])[d.pick];
+    if (x && d.pickedFrom === d.pick + ':' + x.text) { save(false); if (d.quickSetup) return go('often'); return askNameThen(d.whyDone ? 'what' : 'feel'); }
     if (x) {
+      // Same pick as before: keep whatever they've since typed. New pick: fill from it.
+      d.pickedFrom = d.pick + ':' + x.text;
       x = tidyAction(x, d.say); d.anchor = x.cue || d.anchor;
       d.what = x.text; d.dimmer = x.small || d.dimmer; d.upVersion = x.up || ''; d.sched = x.schedule || null; d.schedFromUser = !!x.schedule_from_user; d.fromCoach = true; d.coachWhy = x.why || '';
-      d.laterActs = (d.acts || []).filter(function (y, j) { return j !== d.pick; }).map(function (y) { return { text: y.text, small: y.small, up: y.up, schedule: y.schedule }; });
+      d.laterActs = (d.acts || []).filter(function (y, j) { return j !== d.pick && j !== d.pick2; }).map(function (y) { return { text: y.text, small: y.small, up: y.up, schedule: y.schedule }; });
     }
     save(false); if (d.quickSetup) return go('often');
     askNameThen(d.whyDone ? 'what' : 'feel');
+  }
+
+  // Front door: open once this phone knows the signed-in person is on the invite list.
+  function doorOpen() {
+    if (!INVITE_ONLY) return true;
+    if (!access || !access.ok) return false;
+    if (!sb || !authChecked) return true; // trust what this phone already knew until sign-in has been checked
+    return !!user && access.email === String(user.email || '').toLowerCase();
+  }
+  function setAccess(a) { access = a; try { if (a) localStorage.setItem(ACCESS_KEY, JSON.stringify(a)); else localStorage.removeItem(ACCESS_KEY); } catch (e) {} }
+  async function checkAccess() {
+    if (!user) { setAccess(null); return false; }
+    try {
+      var r = await sb.rpc('lg_my_access'); if (r.error) throw r.error;
+      var d = r.data || {};
+      setAccess(d.ok ? { ok: true, email: String(user.email || '').toLowerCase(), kind: d.kind || 'founder', free_until: d.free_until || null } : null);
+    } catch (e) { /* offline or busy: keep what this phone knew */ }
+    return doorOpen();
+  }
+  function foundingCard() {
+    if (!access || access.kind !== 'founder') return '';
+    var until = access.free_until ? new Date(access.free_until + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    return '<div class="card soft small"><span class="eyebrow">Founding member</span><span>' + (until ? 'Your free month runs until ' + esc(until) + '. We’ll remind you before it ends. ' : 'Your free month starts the day you first sign in. ') + 'Thank you for helping shape <span class="brand">Let’s Go<span class="bang">!</span></span> with your feedback.</span></div>';
   }
 
   async function ensureGuest() {
@@ -3169,11 +3317,13 @@
     if (ck) { S.consentAt = new Date().toISOString(); save(false); }
     var btn = view.querySelector('[data-act="sendcode"]'); if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
     var body = { action: 'send', email: email };
+    if (INVITE_ONLY) body.door = true;
+    ui.doorMsg = '';
     if (S.habit && ui.authFrom === 'plan') { var pa = mainAct(); body.plan = { what: pa ? pa.text : habitName(), mine: mineLine(), anchor: anchorLine(pa), dimmer: pa ? pa.small : '', length: S.habit.length, mode: S.habit.mode, name: firstName() || '', app: 'v2' }; }
     var r = await codeCall(body);
     if (r.error) {
       if (btn) { btn.disabled = false; btn.textContent = ui.authFrom === 'plan' ? 'Send my plan' : 'Send my code'; }
-      var msg = r.error === 'wait' ? 'Code just sent. Give it a moment, then check your inbox.' : r.error === 'too_many' ? 'That’s a few codes in a row. Try again in an hour.' : 'Couldn’t send just now. Please try again.';
+      var msg = r.error === 'invite_only' ? 'That email isn’t on the invite list. Use the one your invite came to, or reply to your invite and Stu will sort it.' : r.error === 'wait' ?'Code just sent. Give it a moment, then check your inbox.' : r.error === 'too_many' ? 'That’s a few codes in a row. Try again in an hour.' : 'Couldn’t send just now. Please try again.';
       if (ui.authStep === 'code') return toast(msg);
       if (err) { err.textContent = msg; err.hidden = false; } return;
     }
@@ -3184,7 +3334,7 @@
     var c = document.getElementById('acode'), err = document.getElementById('aerr'), code = ((c && c.value) || '').replace(/\D/g, '');
     if (code.length !== 6) { err.textContent = 'The code is 6 numbers.'; err.hidden = false; return; }
     var btn = view.querySelector('[data-act="verifycode"]'); btn.disabled = true; btn.textContent = 'Checking…';
-    var r = await codeCall({ action: 'verify', email: ui.authEmail, code: code });
+    var r = await codeCall({ action: 'verify', email: ui.authEmail, code: code, door: INVITE_ONLY || undefined });
     var signLabel = ui.authFrom === 'plan' ? 'Activate my plan' : 'Sign in';
     if (r.error || !r.token_hash) {
       btn.disabled = false; btn.textContent = signLabel;
@@ -3194,6 +3344,12 @@
     var v = await sb.auth.verifyOtp({ token_hash: r.token_hash, type: 'email' });
     if (v.error) { btn.disabled = false; btn.textContent = signLabel; err.textContent = 'Couldn’t sign in just now. Please try again.'; err.hidden = false; return; }
     user = v.data.user; guest = null; ui.authStep = null; authChecked = true; var fromPlan = ui.authFrom === 'plan'; ui.authFrom = null;
+    if (INVITE_ONLY) {
+      var wasShut = !access || !access.ok;
+      await checkAccess();
+      if (!doorOpen()) { ui.doorMsg = 'That email isn’t on the invite list. Use the one your invite came to, or reply to your invite and Stu will sort it.'; try { await sb.auth.signOut(); } catch (e) {} user = null; return render(); }
+      if (wasShut) { if (S.settings.name && !(user.user_metadata && user.user_metadata.first_name)) saveName(S.settings.name); await pullRemote(); await syncAll(); toast('You’re in. Welcome to Let’s Go!'); return go(S.habit ? 'tracker' : 'landing'); }
+    }
     if (S.settings.name && !(user.user_metadata && user.user_metadata.first_name)) saveName(S.settings.name);
     await pullRemote(); await syncAll();
     toast(syncState === 'saved' ? 'Signed in. Your plan is backed up.' : 'Signed in. Your plan is here; account sync is still pending.');
@@ -3234,12 +3390,28 @@
     try {
       var sres = await sb.auth.getSession();
       sessionUser(sres.data.session);
-      authChecked = true; if (!user) render();
+      authChecked = true;
+      if (INVITE_ONLY) { if (user) await checkAccess(); else if (sb) setAccess(null); if (!doorOpen()) { greet(); render(); return watchAuth(); } }
+      if (!user) render();
       if (user && user.user_metadata && user.user_metadata.first_name && !S.settings.name) { S.settings.name = user.user_metadata.first_name; save(false); }
       greet(); // after sign-in is known, so the greeting can use their name
       if (user) { await pullRemote(); await syncAll(); render(); }
-    } catch (e) { authChecked = true; greet(); }
-    sb.auth.onAuthStateChange(function (ev, session) { if (ev === 'SIGNED_OUT') { user = null; guest = null; } else if (session) sessionUser(session); });
+    } catch (e) { authChecked = true; greet(); if (INVITE_ONLY) render(); }
+    watchAuth();
+  })();
+  function watchAuth() { sb.auth.onAuthStateChange(function (ev, session) { if (ev === 'SIGNED_OUT') { user = null; guest = null; if (INVITE_ONLY && access) { setAccess(null); render(); } } else if (session) sessionUser(session); }); }
+  // A personal invite link (?invite=<token>) fills in that person's email and first name on the front door.
+  (function () {
+    var m = location.search.match(/[?&]invite=([0-9a-f-]{36})(?=&|$)/i); if (!m) return;
+    try { var q = location.search.replace(/([?&])invite=[^&]*(&|$)/, function (all, a, b) { return b ? a : ''; }); history.replaceState(null, '', location.pathname + (q === '?' ? '' : q) + location.hash); } catch (e) {}
+    if (!sb || !sb.rpc) return;
+    sb.rpc('lg_invite_lookup', { t: m[1] }).then(function (r) {
+      var d = r && r.data; if (!d || !d.email) return;
+      if (!ui.authEmail) ui.authEmail = d.email;
+      ui.inviteName = d.name || '';
+      if (d.name && !S.settings.name) { S.settings.name = d.name; save(false); }
+      if (!doorOpen() && ui.authStep !== 'code') render();
+    }).catch(function () {});
   })();
   window.addEventListener('online', function () { if (user) queueSync(); flushOutbox(); });
   setTimeout(flushOutbox, 3000); // anything shared at a look back that didn't reach Stu last time
