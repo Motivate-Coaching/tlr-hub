@@ -435,7 +435,8 @@ requireAuth().then(async()=>{
   TLRHistory.init(STORAGE_KEY, collectData, populateData);
   const remote = await loadProgress();
   const local = localStorage.getItem(STORAGE_KEY);
-  if(!remote && local){ try{ populateData(JSON.parse(local)); }catch(e){} }
+  if(local){ try{ populateData(JSON.parse(local)); }catch(e){} }
+  try{ if(JSON.parse(localStorage.getItem('tlr_completed')||'[]').includes(STORAGE_KEY)){ const cb=document.getElementById('completed-banner'); if(cb) cb.style.display='flex'; } }catch(e){}
   updateProgress();
   document.addEventListener('input', updateProgress);
   document.addEventListener('change', updateProgress);
